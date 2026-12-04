@@ -4,33 +4,38 @@ from typing import List, Dict
 import struct
 
 def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat: int = 480):
-    """Write a Type 0 MIDI file with the given events."""
-    # Sort and convert times to ticks
-    sorted_ev = sorted(events, key=lambda e: e["time"])
-    # Build track events
+    """Write a Type 0 MIDI file with the given events. Events are sorted by absolute time."""
+    if not events:
+        events = []
+    # Collect all note-on and note-off with absolute tick
+    timed: List[tuple] = []  # (tick, type, note, vel) type 0=on, 1=off
+    for e in events:
+        tick_on = int(e["time"] * (bpm / 60.0) * ticks_per_beat)
+        dur_ticks = max(1, int(e.get("duration", 0.04) * (bpm / 60.0) * ticks_per_beat))
+        tick_off = tick_on + dur_ticks
+        note = int(e["note"]) & 0x7F
+        vel = max(1, min(127, int(e.get("velocity", 100))))
+        timed.append((tick_on, 0, note, vel))
+        timed.append((tick_off, 1, note, 0))
+    # Sort by tick, then offs before ons at same tick to avoid stuck notes
+    timed.sort(key=lambda x: (x[0], x[1]))
+
     track = bytearray()
     last_tick = 0
-    for e in sorted_ev:
-        tick = int(e["time"] * (bpm / 60.0) * ticks_per_beat)
-        delta = tick - last_tick
+    for tick, typ, note, vel in timed:
+        delta = max(0, tick - last_tick)
         last_tick = tick
         track += _varlen(delta)
-        # Note on
-        vel = max(1, min(127, int(e.get("velocity", 100))))
-        note = int(e["note"]) & 0x7F
-        track += bytes([0x90, note, vel])
-        # Note off after short duration
-        dur_ticks = int(e.get("duration", 0.05) * (bpm / 60.0) * ticks_per_beat)
-        track += _varlen(max(1, dur_ticks))
-        track += bytes([0x80, note, 0])
+        status = 0x90 if typ == 0 else 0x80
+        track += bytes([status, note, vel])
     # End of track
     track += _varlen(0) + bytes([0xFF, 0x2F, 0x00])
+
     # Header
     header = b"MThd" + struct.pack(">IHHH", 6, 0, 1, ticks_per_beat)
-    # Tempo meta (microseconds per quarter)
-    us_per_q = int(60_000_000 / bpm)
+    # Tempo meta
+    us_per_q = int(60_000_000 / max(1.0, bpm))
     tempo_ev = _varlen(0) + bytes([0xFF, 0x51, 0x03]) + struct.pack(">I", us_per_q)[1:]
-    # Prepend tempo to track
     full_track = tempo_ev + track
     track_chunk = b"MTrk" + struct.pack(">I", len(full_track)) + full_track
     with open(path, "wb") as f:

@@ -1,15 +1,14 @@
-"""Prog/metal drum pattern generator with variation diversity."""
+"""Prog/metal drum pattern generator with expanded variation diversity and SD3 authenticity."""
 from __future__ import annotations
-from typing import List, Dict, Tuple
+from typing import List, Dict
 import random
-import numpy as np
 
-# SD3 / GM note map (common defaults)
+# SD3 / GM note map (common defaults; SD3 maps these to articulations)
 NOTES = {
-    "kick": 36,      # or 35 for open/hit
-    "kick_open": 35,
-    "snare": 38,
-    "snare_rim": 40,
+    "kick": 36,          # closed/hit kick
+    "kick_open": 35,     # open beater
+    "snare": 38,         # center
+    "snare_rim": 40,     # rimshot
     "snare_sidestick": 37,
     "hat_closed": 42,
     "hat_open": 46,
@@ -24,6 +23,12 @@ NOTES = {
     "floor": 43,
 }
 
+def _humanize(t: float, vel: int, rng: random.Random, amount: float = 0.012) -> tuple:
+    """Slight timing and velocity humanization."""
+    dt = rng.uniform(-amount, amount)
+    dv = rng.randint(-8, 8)
+    return t + dt, max(1, min(127, vel + dv))
+
 def generate_pattern(meter: Dict, bpm: float, bars: int = 4, style: str = "metal", variation: int = 0) -> List[Dict]:
     """Return list of MIDI events: {time, note, velocity, duration}."""
     num = meter.get("numerator", 4)
@@ -31,63 +36,107 @@ def generate_pattern(meter: Dict, bpm: float, bars: int = 4, style: str = "metal
     groupings = meter.get("groupings", [2, 2])
     events: List[Dict] = []
     beat_dur = 60.0 / bpm
-    eighth = beat_dur / 2
+    eighth = beat_dur / 2.0
     t = 0.0
     rng = random.Random(variation * 17 + 42)
 
+    # Variation parameters for diversity
+    ghost_prob = 0.15 + 0.15 * (variation % 4)
+    double_kick_prob = 0.2 if variation % 3 == 0 else 0.05
+    hat_style = ["closed", "open", "ride", "pedal_mix"][variation % 4]
+    fill_style = variation % 3  # 0=toms, 1=snare_flams, 2=mixed
+    density = 0.55 + 0.35 * ((variation % 5) / 4.0)
+
     for bar in range(bars):
-        # Downbeat kick
-        events.append({"time": t, "note": NOTES["kick"], "velocity": 110, "duration": 0.05})
-        # Style-dependent density
-        density = 0.6 + 0.3 * (variation % 3) / 2
+        bar_start = t
+        # Occasional crash / china on bar or every other
+        if bar % 2 == 0 or (variation == 1 and bar == 0):
+            cym = NOTES["crash"] if variation % 2 == 0 else NOTES["crash2"]
+            ht, hv = _humanize(t, 92, rng, 0.005)
+            events.append({"time": ht, "note": cym, "velocity": hv, "duration": 0.12})
+
         if style == "blast" or variation == 4:
-            # Blast: 16th kick/snare alternating
-            steps = int(num * 2)  # eighths roughly
+            # Blast / double-time: alternating kick/snare on eighths or sixteenths
+            steps = max(8, int(sum(groupings) * 2))
             for s in range(steps):
-                st = t + s * eighth
+                st = t + s * (eighth / 2)
                 if s % 2 == 0:
-                    events.append({"time": st, "note": NOTES["kick"], "velocity": 100, "duration": 0.04})
+                    note = NOTES["kick_open"] if rng.random() < 0.3 else NOTES["kick"]
+                    ht, hv = _humanize(st, 102, rng)
+                    events.append({"time": ht, "note": note, "velocity": hv, "duration": 0.03})
                 else:
-                    events.append({"time": st, "note": NOTES["snare"], "velocity": 95, "duration": 0.04})
-                if rng.random() < 0.4:
-                    events.append({"time": st, "note": NOTES["hat_closed"], "velocity": 70, "duration": 0.03})
+                    sn = NOTES["snare_rim"] if rng.random() < 0.25 else NOTES["snare"]
+                    ht, hv = _humanize(st, 98, rng)
+                    events.append({"time": ht, "note": sn, "velocity": hv, "duration": 0.03})
+                # Hats / ride
+                if rng.random() < 0.5:
+                    hnote = NOTES["hat_closed"] if hat_style != "ride" else NOTES["ride"]
+                    ht, hv = _humanize(st, 55 + rng.randint(0, 25), rng, 0.008)
+                    events.append({"time": ht, "note": hnote, "velocity": hv, "duration": 0.02})
         else:
-            # Standard metal / prog: kick on groups, snare on backbeats adapted
+            # Standard metal / prog: kick on group starts + optional doubles, snare on backbeat positions
             pos = 0
-            for g in groupings:
+            total_eighths = sum(groupings)
+            for g_idx, g in enumerate(groupings):
                 for sub in range(g):
                     st = t + pos * eighth
-                    # Kick on start of group or double
-                    if sub == 0 or (variation % 2 == 1 and sub == g-1):
-                        events.append({"time": st, "note": NOTES["kick"], "velocity": 105, "duration": 0.05})
-                    # Snare on 2nd half-ish
-                    if pos % 4 == 2 or (num == 7 and pos == 4):
-                        events.append({"time": st, "note": NOTES["snare"], "velocity": 100, "duration": 0.05})
-                    # Hats
+                    # Kick: group start, or double on odd variations
+                    if sub == 0 or (rng.random() < double_kick_prob and sub == g - 1):
+                        note = NOTES["kick_open"] if (variation % 2 == 1 and sub == 0) else NOTES["kick"]
+                        ht, hv = _humanize(st, 108, rng)
+                        events.append({"time": ht, "note": note, "velocity": hv, "duration": 0.045})
+                    # Snare: classic backbeat adapted to odd meter (roughly mid-group or every 4 eighths)
+                    if (pos % 4 == 2) or (num in (5, 7) and pos in (3, 4, 6)) or (g_idx == len(groupings)//2 and sub == g//2):
+                        sn = NOTES["snare_rim"] if rng.random() < 0.2 else NOTES["snare"]
+                        ht, hv = _humanize(st, 100, rng)
+                        events.append({"time": ht, "note": sn, "velocity": hv, "duration": 0.045})
+                    # Hats / ride / pedal
                     if rng.random() < density:
-                        hat_note = NOTES["hat_open"] if variation == 2 and pos % 4 == 0 else NOTES["hat_closed"]
-                        events.append({"time": st, "note": hat_note, "velocity": 60 + rng.randint(0, 30), "duration": 0.03})
+                        if hat_style == "open":
+                            hnote = NOTES["hat_open"]
+                        elif hat_style == "ride":
+                            hnote = NOTES["ride_bell"] if pos % 8 == 0 else NOTES["ride"]
+                        elif hat_style == "pedal_mix" and pos % 4 == 3:
+                            hnote = NOTES["hat_pedal"]
+                        else:
+                            hnote = NOTES["hat_closed"]
+                        ht, hv = _humanize(st, 50 + rng.randint(0, 40), rng, 0.01)
+                        events.append({"time": ht, "note": hnote, "velocity": hv, "duration": 0.025})
                     pos += 1
-            # Occasional crash on bar start
-            if bar % 2 == 0 or variation == 1:
-                events.append({"time": t, "note": NOTES["crash"], "velocity": 90, "duration": 0.1})
-            # Fill at end of last bar or variation
-            if bar == bars - 1 or variation == 3:
-                fill_start = t + (sum(groupings) - 2) * eighth
-                for f in range(4):
+
+            # Fill near end of bar or on variation 3
+            if bar == bars - 1 or (variation == 3 and bar % 4 == 3):
+                fill_len = 4 if fill_style != 2 else 6
+                fill_start = t + max(0, total_eighths - fill_len // 2) * eighth
+                toms = [NOTES["tom_hi"], NOTES["tom_mid"], NOTES["tom_low"], NOTES["floor"]]
+                for f in range(fill_len):
                     ft = fill_start + f * (eighth / 2)
-                    tom = [NOTES["tom_hi"], NOTES["tom_mid"], NOTES["tom_low"], NOTES["floor"]][f % 4]
-                    events.append({"time": ft, "note": tom, "velocity": 85, "duration": 0.04})
+                    if fill_style == 1:
+                        # Snare flams / ghosts
+                        note = NOTES["snare"] if f % 2 == 0 else NOTES["snare_sidestick"]
+                        vel = 90 if f % 2 == 0 else 45
+                    else:
+                        note = toms[f % len(toms)]
+                        vel = 80 + rng.randint(0, 15)
+                    ht, hv = _humanize(ft, vel, rng)
+                    events.append({"time": ht, "note": note, "velocity": hv, "duration": 0.035})
+
         t += sum(groupings) * eighth
-    # Ghost notes / variations
-    if variation % 2 == 0:
-        for e in list(events):
-            if e["note"] == NOTES["snare"] and rng.random() < 0.3:
-                events.append({"time": e["time"] - eighth/4, "note": NOTES["snare_sidestick"], "velocity": 40, "duration": 0.02})
+
+    # Ghost notes on snare (more realistic placement)
+    if ghost_prob > 0:
+        snare_times = [e["time"] for e in events if e["note"] in (NOTES["snare"], NOTES["snare_rim"])]
+        for st in snare_times:
+            if rng.random() < ghost_prob:
+                gt = st - eighth * 0.25
+                if gt > 0:
+                    ht, hv = _humanize(gt, 32 + rng.randint(0, 20), rng, 0.006)
+                    events.append({"time": ht, "note": NOTES["snare_sidestick"], "velocity": hv, "duration": 0.015})
+
     return sorted(events, key=lambda x: x["time"])
 
 def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> List[List[Dict]]:
-    styles = ["metal", "metal", "prog", "metal", "blast"]
+    styles = ["metal", "prog", "metal", "half", "blast"]
     takes = []
     for v in range(n):
         style = styles[v % len(styles)]
