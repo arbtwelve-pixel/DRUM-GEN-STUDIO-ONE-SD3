@@ -1,0 +1,4 @@
+numpy>=1.24
+soundfile>=0.12
+# Optional: librosa for better onset; falls back to energy-based
+# mido or pretty_midi optional; uses built-in MIDI writer
