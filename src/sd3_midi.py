@@ -4,13 +4,15 @@ from typing import List, Dict
 import struct
 
 def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat: int = 480):
-    """Write a Type 0 MIDI file with the given events. Events are sorted by absolute time."""
+    """Write a Type 0 MIDI file with the given events. Events are sorted by absolute time.
+    Uses proper note-on/off ordering to avoid stuck notes; SD3-compatible GM articulations.
+    """
     if not events:
         events = []
     # Collect all note-on and note-off with absolute tick
     timed: List[tuple] = []  # (tick, type, note, vel) type 0=on, 1=off
     for e in events:
-        tick_on = int(e["time"] * (bpm / 60.0) * ticks_per_beat)
+        tick_on = max(0, int(e["time"] * (bpm / 60.0) * ticks_per_beat))
         dur_ticks = max(1, int(e.get("duration", 0.04) * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
         note = int(e["note"]) & 0x7F
