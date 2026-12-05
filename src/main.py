@@ -37,7 +37,12 @@ def main():
         meter["denominator"] = int(den)
         from .beat_tracker import _suggest_groupings
         groups = _suggest_groupings(int(num), int(den))
-        meter["groupings"] = groups[0] if isinstance(groups, list) and groups and isinstance(groups[0], list) else groups
+        if groups and isinstance(groups[0], list):
+            meter["groupings"] = groups[0]
+        elif groups:
+            meter["groupings"] = groups
+        else:
+            meter["groupings"] = [2, 2, 3]
 
     print(f"Detected/using BPM={bpm:.1f} meter={meter['numerator']}/{meter['denominator']} groupings={meter['groupings']} conf={meter.get('confidence', 0):.2f}")
     takes = generate_variations(meter, bpm, n=args.variations, bars=args.bars)
