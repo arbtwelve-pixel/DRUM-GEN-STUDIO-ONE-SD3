@@ -1,4 +1,4 @@
-"""SD3-friendly MIDI writer (pure Python, no external deps). Further tightened for authenticity."""
+"""SD3-friendly MIDI writer (pure Python, no external deps). Tightened for authenticity and stuck-note prevention."""
 from __future__ import annotations
 from typing import List, Dict
 import struct
@@ -20,15 +20,15 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         note = int(e["note"]) & 0x7F
         # Articulation-aware durations for better SD3 response
         if note in (49, 57, 52):  # crashes / china
-            base_dur = max(base_dur, 0.22)
+            base_dur = max(base_dur, 0.25)
         elif note in (51, 53):  # ride / bell
-            base_dur = max(base_dur, 0.12)
+            base_dur = max(base_dur, 0.14)
         elif note in (42, 44, 46):  # hats
-            base_dur = min(base_dur, 0.04)
+            base_dur = min(base_dur, 0.035)
         elif note in (36, 35, 38, 40, 37):  # kicks / snares
-            base_dur = max(0.025, min(base_dur, 0.07))
+            base_dur = max(0.022, min(base_dur, 0.065))
         elif note in (48, 47, 45, 43):  # toms
-            base_dur = max(0.04, min(base_dur, 0.12))
+            base_dur = max(0.035, min(base_dur, 0.11))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
         vel = max(1, min(127, int(e.get("velocity", 100))))
@@ -40,7 +40,7 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
     track = bytearray()
     last_tick = 0
     # Track name
-    name = b"SD3 Drum Track"
+    name = b"SD3 Drum Track - Prog/Metal"
     track += _varlen(0) + bytes([0xFF, 0x03, len(name)]) + name
     # Time signature meta if provided
     if meter:
