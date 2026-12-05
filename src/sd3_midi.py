@@ -3,12 +3,14 @@ from __future__ import annotations
 from typing import List, Dict
 import struct
 
+
 def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat: int = 480,
                meter: Dict = None):
     """Write a Type 0 MIDI file with the given events. Events are sorted by absolute time.
     Uses proper note-on/off ordering to avoid stuck notes; SD3-compatible GM articulations.
     Durations are respected; short hats/kicks, longer crashes. Channel 10 (0-based 9) for drums.
     Includes time signature meta and tempo for better DAW/SD3 import.
+    Slightly tighter velocity mapping and duration curves for more authentic SD3 response.
     """
     if not events:
         events = []
@@ -20,18 +22,21 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         note = int(e["note"]) & 0x7F
         # Articulation-aware durations for better SD3 response (tighter, more authentic)
         if note in (49, 57, 52, 55):  # crashes / china / splash
-            base_dur = max(base_dur, 0.32)
+            base_dur = max(base_dur, 0.28)
         elif note in (51, 53):  # ride / bell
-            base_dur = max(base_dur, 0.18)
+            base_dur = max(base_dur, 0.16)
         elif note in (42, 44, 46):  # hats
-            base_dur = min(base_dur, 0.020)  # tighter for SD3 response
+            base_dur = min(base_dur, 0.018)  # even tighter for SD3 response
         elif note in (36, 35, 38, 40, 37):  # kicks / snares
-            base_dur = max(0.016, min(base_dur, 0.048))
+            base_dur = max(0.014, min(base_dur, 0.042))
         elif note in (48, 47, 45, 43, 41):  # toms
-            base_dur = max(0.028, min(base_dur, 0.09))
+            base_dur = max(0.024, min(base_dur, 0.08))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
-        vel = max(1, min(127, int(e.get("velocity", 100))))
+        # Velocity curve: slight compression for more natural SD3 hits
+        raw_vel = max(1, min(127, int(e.get("velocity", 100))))
+        vel = int(raw_vel ** 0.92) if raw_vel > 10 else raw_vel
+        vel = max(1, min(127, vel))
         timed.append((tick_on, 0, note, vel))
         timed.append((tick_off, 1, note, 0))
     # Sort by tick, then offs before ons at same tick to avoid stuck notes
@@ -72,6 +77,7 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
     with open(path, "wb") as f:
         f.write(header + track_chunk)
 
+
 def _varlen(value: int) -> bytes:
     if value < 0:
         value = 0
@@ -82,6 +88,7 @@ def _varlen(value: int) -> bytes:
         buf.append((value & 0x7F) | 0x80)
         value >>= 7
     return bytes(reversed(buf))
+
 
 def export_takes(takes: List[List[Dict]], bpm: float, prefix: str = "take", meter: Dict = None):
     paths = []
