@@ -18,17 +18,17 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         tick_on = max(0, int(e["time"] * (bpm / 60.0) * ticks_per_beat))
         base_dur = e.get("duration", 0.04)
         note = int(e["note"]) & 0x7F
-        # Articulation-aware durations for better SD3 response
+        # Articulation-aware durations for better SD3 response (tighter, more authentic)
         if note in (49, 57, 52, 55):  # crashes / china / splash
-            base_dur = max(base_dur, 0.28)
+            base_dur = max(base_dur, 0.32)
         elif note in (51, 53):  # ride / bell
-            base_dur = max(base_dur, 0.16)
+            base_dur = max(base_dur, 0.18)
         elif note in (42, 44, 46):  # hats
-            base_dur = min(base_dur, 0.028)
+            base_dur = min(base_dur, 0.024)
         elif note in (36, 35, 38, 40, 37):  # kicks / snares
-            base_dur = max(0.018, min(base_dur, 0.055))
+            base_dur = max(0.016, min(base_dur, 0.048))
         elif note in (48, 47, 45, 43, 41):  # toms
-            base_dur = max(0.030, min(base_dur, 0.10))
+            base_dur = max(0.028, min(base_dur, 0.09))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
         vel = max(1, min(127, int(e.get("velocity", 100))))
