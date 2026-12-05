@@ -35,7 +35,7 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         timed.append((tick_on, 0, note, vel))
         timed.append((tick_off, 1, note, 0))
     # Sort by tick, then offs before ons at same tick to avoid stuck notes
-    timed.sort(key=lambda x: (x[0], x[1]))
+    timed.sort(key=lambda x: (x[0], 0 if x[1] == 1 else 1))  # off (1) before on (0)
 
     track = bytearray()
     last_tick = 0

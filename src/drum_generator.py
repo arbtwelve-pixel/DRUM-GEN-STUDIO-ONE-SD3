@@ -42,18 +42,19 @@ def generate_pattern(meter: Dict, bpm: float, bars: int = 4, style: str = "metal
     rng = random.Random(variation * 73 + 529)
 
     # Expanded variation parameters for more diversity
-    ghost_prob = 0.02 + 0.40 * (variation % 13) / 12.0
-    double_kick_prob = 0.04 + 0.55 * ((variation % 9) / 8.0)
-    hat_styles = ["closed", "open", "ride", "pedal_mix", "china_mix", "open_ride", "sparse_hat", "bell_accent", "half_open", "ride_china", "crash_accent", "washes", "linear_hat"]
+    ghost_prob = 0.01 + 0.48 * (variation % 15) / 14.0
+    double_kick_prob = 0.03 + 0.62 * ((variation % 11) / 10.0)
+    hat_styles = ["closed", "open", "ride", "pedal_mix", "china_mix", "open_ride", "sparse_hat", "bell_accent", "half_open", "ride_china", "crash_accent", "washes", "linear_hat", "quarter_ride", "sparse_china", "pedal_only", "open_sparse"]
     hat_style = hat_styles[variation % len(hat_styles)]
-    fill_styles = ["toms", "snare_flams", "mixed", "kick_snare", "rolls", "china_fill", "tom_roll", "linear", "flam_toms", "snare_tom", "double_stop", "kick_tom"]
+    fill_styles = ["toms", "snare_flams", "mixed", "kick_snare", "rolls", "china_fill", "tom_roll", "linear", "flam_toms", "snare_tom", "double_stop", "kick_tom", "blast_fill", "china_crash", "tom_flam_roll", "snare_roll"]
     fill_style = variation % len(fill_styles)
-    density = 0.20 + 0.70 * ((variation % 14) / 13.0)
-    syncopation = 0.01 + 0.55 * (variation % 9) / 8.0
-    kick_patterns = ["group", "gallop", "straight", "sparse", "chug", "double_group", "syncopated", "djent", "prog_accent", "odd_group", "blast_kick", "polyrhythm", "chug_gallop"]
+    density = 0.15 + 0.75 * ((variation % 16) / 15.0)
+    syncopation = 0.005 + 0.60 * (variation % 11) / 10.0
+    kick_patterns = ["group", "gallop", "straight", "sparse", "chug", "double_group", "syncopated", "djent", "prog_accent", "odd_group", "blast_kick", "polyrhythm", "chug_gallop", "triplet", "poly_hint", "odd_chug", "double_poly"]
     kick_pattern = kick_patterns[variation % len(kick_patterns)]
-    blast_variant = variation % 8
-    snare_style = ["backbeat", "syncopated", "rim_heavy", "ghost_rich", "linear", "prog_odd", "offbeat", "rim_ghost"][variation % 8]
+    blast_variant = variation % 10
+    snare_style = ["backbeat", "syncopated", "rim_heavy", "ghost_rich", "linear", "prog_odd", "offbeat", "rim_ghost", "ghost_sync", "prog_rim"][variation % 10]
+    swing = 0.0 if variation % 7 != 3 else 0.012  # occasional subtle swing
 
     num_eighths = sum(groupings) or int(num * 8 / den)
 
@@ -193,11 +194,19 @@ def generate_pattern(meter: Dict, bpm: float, bars: int = 4, style: str = "metal
                         do_kick = True
                     elif kick_pattern == "chug_gallop" and (sub == 0 or sub == 1 or (g >= 4 and sub == g-1)):
                         do_kick = True
+                    elif kick_pattern == "triplet" and (sub % 3 == 0 or (g >= 3 and sub == g-1)):
+                        do_kick = True
+                    elif kick_pattern == "poly_hint" and (sub == 0 or pos % 3 == 1):
+                        do_kick = True
+                    elif kick_pattern == "odd_chug" and (sub == 0 or (sub == 1 and g % 2 == 1)):
+                        do_kick = True
+                    elif kick_pattern == "double_poly" and (sub == 0 or sub == 1 or pos % 5 == 0):
+                        do_kick = True
                     if rng.random() < double_kick_prob and sub == g - 1:
                         do_kick = True
                     if do_kick or (rng.random() < syncopation and sub > 0):
                         note = NOTES["kick_open"] if (variation % 5 == 1 and sub == 0) else NOTES["kick"]
-                        ht, hv = _humanize(st, 120 if sub == 0 else 88, rng)
+                        ht, hv = _humanize(st + (swing if pos % 2 else 0), 120 if sub == 0 else 88, rng)
                         events.append({"time": ht, "note": note, "velocity": hv, "duration": 0.032})
                     # Snare: classic backbeat adapted to odd meter + style variants
                     backbeat_like = (pos % 4 == 2) or (num in (5, 7) and pos in (3, 4, 6)) or (
@@ -250,6 +259,14 @@ def generate_pattern(meter: Dict, bpm: float, bars: int = 4, style: str = "metal
                             hnote = NOTES["hat_open"] if pos % 2 == 0 else NOTES["hat_closed"]
                         elif hat_style == "linear_hat":
                             hnote = NOTES["hat_closed"] if pos % 3 != 0 else NOTES["ride"]
+                        elif hat_style == "quarter_ride":
+                            hnote = NOTES["ride"] if pos % 4 == 0 else NOTES["hat_closed"]
+                        elif hat_style == "sparse_china":
+                            hnote = NOTES["china"] if pos % 8 == 0 else None
+                        elif hat_style == "pedal_only":
+                            hnote = NOTES["hat_pedal"]
+                        elif hat_style == "open_sparse":
+                            hnote = NOTES["hat_open"] if pos % 4 == 0 else None
                         else:
                             hnote = NOTES["hat_closed"]
                         if hnote is not None:
@@ -299,13 +316,29 @@ def generate_pattern(meter: Dict, bpm: float, bars: int = 4, style: str = "metal
                     elif fill_style == 11:
                         note = NOTES["kick"] if f % 3 == 0 else toms[f % len(toms)]
                         vel = 90
+                    elif fill_style == 12:
+                        # blast_fill
+                        note = NOTES["snare"] if f % 2 == 0 else NOTES["kick"]
+                        vel = 105
+                    elif fill_style == 13:
+                        # china_crash
+                        note = NOTES["china"] if f % 4 == 0 else NOTES["crash"]
+                        vel = 100
+                    elif fill_style == 14:
+                        # tom_flam_roll
+                        note = toms[f % len(toms)]
+                        vel = 75 + (f % 3) * 12
+                    elif fill_style == 15:
+                        # snare_roll
+                        note = NOTES["snare"]
+                        vel = 65 + (f % 5) * 10
                     else:
                         note = toms[f % len(toms)]
                         vel = 78 + rng.randint(0, 22)
                     ht, hv = _humanize(ft, vel, rng)
                     events.append({"time": ht, "note": note, "velocity": hv, "duration": 0.022})
                     # Occasional flam on fill
-                    if fill_style in (1, 8) and f % 2 == 0 and rng.random() < 0.70:
+                    if fill_style in (1, 8, 14) and f % 2 == 0 and rng.random() < 0.70:
                         ft_flam = ft - 0.011
                         if ft_flam > 0:
                             ht2, hv2 = _humanize(ft_flam, vel - 20, rng, 0.001)
@@ -337,7 +370,7 @@ def generate_pattern(meter: Dict, bpm: float, bars: int = 4, style: str = "metal
     return sorted(events, key=lambda x: x["time"])
 
 def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> List[List[Dict]]:
-    styles = ["metal", "prog", "metal", "half", "blast", "djent", "prog", "metal", "prog_odd", "metal", "groove"]
+    styles = ["metal", "prog", "metal", "half", "blast", "djent", "prog", "metal", "prog_odd", "metal", "groove", "djent", "blast", "prog_odd"]
     takes = []
     for v in range(n):
         style = styles[v % len(styles)]
