@@ -1,4 +1,4 @@
-"""Beat tracker focused on prog/metal odd-time detection. Further improved for complex meters."""
+"""Beat tracker focused on prog/metal odd-time detection. Improved for complex meters and /16 accuracy."""
 from __future__ import annotations
 import numpy as np
 from typing import List, Tuple, Dict, Optional
@@ -24,23 +24,30 @@ def simple_onset_envelope(audio: np.ndarray, sr: int, hop: int = 512) -> np.ndar
         if end > start:
             chunk = audio[start:end]
             energy = np.sqrt(np.mean(chunk ** 2) + 1e-8)
+            # Stronger high-frequency emphasis via second difference approx spectral flux
             hp = np.diff(chunk, prepend=chunk[0])
-            hf_energy = np.sqrt(np.mean(hp ** 2) + 1e-8)
-            env[i] = 0.60 * energy + 0.40 * hf_energy
+            hp2 = np.diff(hp, prepend=hp[0])
+            hf_energy = np.sqrt(np.mean(hp2 ** 2) + 1e-8)
+            env[i] = 0.55 * energy + 0.45 * hf_energy
     diff = np.maximum(0, np.diff(env, prepend=env[0]))
-    # Stronger smoothing for stability in dense metal
-    kernel = np.array([0.1, 0.25, 0.3, 0.25, 0.1])
+    # Adaptive smoothing
+    kernel = np.array([0.08, 0.22, 0.40, 0.22, 0.08])
     if len(diff) > 5:
         diff = np.convolve(diff, kernel, mode="same")
     return diff / (np.max(diff) + 1e-8)
 
-def detect_onsets(env: np.ndarray, threshold: float = 0.14) -> List[int]:
+def detect_onsets(env: np.ndarray, threshold: float = 0.12) -> List[int]:
+    """Adaptive peak picking for denser metal onsets."""
+    if len(env) < 8:
+        return []
+    med = np.median(env)
+    thr = max(threshold, med * 1.8)
     peaks = []
-    for i in range(4, len(env) - 4):
-        if (env[i] > threshold and
+    for i in range(5, len(env) - 5):
+        if (env[i] > thr and
             env[i] > env[i-1] and env[i] >= env[i+1] and
-            env[i] > env[i-2] * 0.65 and env[i] > env[i+2] * 0.65 and
-            env[i] > env[i-3] * 0.5 and env[i] > env[i+3] * 0.5):
+            env[i] > env[i-2] * 0.7 and env[i] > env[i+2] * 0.7 and
+            env[i] > env[i-4] * 0.55 and env[i] > env[i+4] * 0.55):
             peaks.append(i)
     return peaks
 
@@ -50,15 +57,15 @@ def estimate_tempo_and_beats(onsets: List[int], hop: int, sr: int) -> Tuple[floa
         return 140.0, []
     times = np.array(onsets) * hop / sr
     iois = np.diff(times)
-    iois = iois[(iois > 0.020) & (iois < 1.2)]
+    iois = iois[(iois > 0.018) & (iois < 1.0)]
     if len(iois) == 0:
         return 140.0, []
-    short = iois[iois < 0.30]
-    use = short if len(short) > 8 else iois
-    hist, edges = np.histogram(use, bins=64, range=(0.030, 0.40))
+    short = iois[iois < 0.28]
+    use = short if len(short) > 10 else iois
+    hist, edges = np.histogram(use, bins=80, range=(0.025, 0.42))
     if len(hist) > 5:
-        hist = np.convolve(hist, [0.15, 0.35, 0.35, 0.15], mode="same")
-    peak_idxs = np.argsort(hist)[-5:][::-1]
+        hist = np.convolve(hist, [0.1, 0.25, 0.3, 0.25, 0.1], mode="same")
+    peak_idxs = np.argsort(hist)[-6:][::-1]
     candidates_bpm = []
     for pidx in peak_idxs:
         med = (edges[pidx] + edges[pidx + 1]) / 2.0
@@ -67,34 +74,36 @@ def estimate_tempo_and_beats(onsets: List[int], hop: int, sr: int) -> Tuple[floa
     best_bpm = 140.0
     best_score = -1.0
     for bpm in candidates_bpm:
-        for mult in (1, 2, 0.5, 1.5, 0.75):
+        for mult in (1, 2, 0.5, 1.5, 0.75, 4/3):
             adj = bpm * mult
-            if 65 <= adj <= 210:
+            if 70 <= adj <= 200:
                 # Stronger preference for common metal/prog tempos (90-180)
-                score = 1.2 - abs(adj - 145) / 80.0
-                if 100 <= adj <= 170:
-                    score += 0.3
+                score = 1.4 - abs(adj - 145) / 70.0
+                if 100 <= adj <= 175:
+                    score += 0.45
+                if 120 <= adj <= 160:
+                    score += 0.2
                 if score > best_score:
                     best_score = score
                     best_bpm = adj
-    bpm = float(np.clip(best_bpm, 65, 220))
+    bpm = float(np.clip(best_bpm, 70, 210))
     beat_interval = 60.0 / bpm
     beats = []
     t = times[0]
-    while t < times[-1] + beat_interval * 0.6:
+    while t < times[-1] + beat_interval * 0.5:
         beats.append(float(t))
         t += beat_interval
     return bpm, beats
 
 def detect_meter(beats: List[float], bpm: float, onsets_times: Optional[List[float]] = None,
                  onset_strengths: Optional[List[float]] = None) -> Dict:
-    """Further improved odd-time detection with weighted accent scoring, finer phase, and density fit."""
+    """Further improved odd-time detection with weighted accent scoring, finer phase, density fit, and more candidates."""
     if len(beats) < 6 or not onsets_times or len(onsets_times) < 5:
         return {"numerator": 4, "denominator": 4, "confidence": 0.3, "groupings": [2, 2, 2, 2]}
     candidates = [
-        (4, 4), (3, 4), (5, 4), (7, 4), (2, 4), (6, 4), (9, 4),
-        (5, 8), (6, 8), (7, 8), (9, 8), (11, 8), (13, 8), (15, 8), (17, 8), (10, 8),
-        (7, 16), (9, 16), (11, 16), (13, 16), (15, 16), (19, 16), (21, 16), (17, 16),
+        (4, 4), (3, 4), (5, 4), (7, 4), (2, 4), (6, 4), (9, 4), (12, 8),
+        (5, 8), (6, 8), (7, 8), (9, 8), (11, 8), (13, 8), (15, 8), (17, 8), (10, 8), (14, 8),
+        (7, 16), (9, 16), (11, 16), (13, 16), (15, 16), (19, 16), (21, 16), (17, 16), (5, 16),
     ]
     best = {"numerator": 4, "denominator": 4, "confidence": 0.22, "groupings": [2, 2, 2, 2]}
     eighth = 30.0 / bpm
@@ -107,7 +116,7 @@ def detect_meter(beats: List[float], bpm: float, onsets_times: Optional[List[flo
         if num_eighths <= 0:
             continue
         bar_sec = num_eighths * eighth
-        if bar_sec < 0.28 or bar_sec > 10.0:
+        if bar_sec < 0.25 or bar_sec > 9.0:
             continue
         best_phase_score = 0.0
         n_bars_est = max(1, int(span / bar_sec))
@@ -117,25 +126,25 @@ def detect_meter(beats: List[float], bpm: float, onsets_times: Optional[List[flo
             group_offsets.append(acc)
             acc += g
         # Finer phase search covering full bar
-        phase_steps = max(8, min(24, num_eighths * 2))
+        phase_steps = max(10, min(32, num_eighths * 3))
         for phase in range(phase_steps):
             phase_offset = (phase / phase_steps) * bar_sec
             score = 0.0
-            for b in range(min(n_bars_est, 20)):
+            for b in range(min(n_bars_est, 24)):
                 bar_start = onset_arr[0] + phase_offset + b * bar_sec
                 for go in group_offsets:
                     expected = bar_start + go * eighth
                     dists = np.abs(onset_arr - expected)
-                    mask = dists < eighth * 0.35
+                    mask = dists < eighth * 0.32
                     if np.any(mask):
                         near_str = np.max(strengths[mask])
-                        score += min(3.2, near_str * 1.6)
+                        score += min(3.5, near_str * 1.8)
                     else:
-                        score -= 0.4  # penalty for missing group-start accent
+                        score -= 0.55  # stronger penalty for missing group-start accent
             best_phase_score = max(best_phase_score, score)
-        density_bonus = min(1.5, len(onset_arr) / max(1.0, n_bars_est * 3.0))
-        common_bonus = 0.12 if (num, den) in [(7, 8), (5, 4), (7, 4), (11, 8), (9, 8), (5, 8), (13, 8), (15, 16)] else 0.0
-        conf = min(0.97, 0.10 + best_phase_score / max(6.0, n_bars_est * len(groupings) * 0.5) + density_bonus * 0.18 + common_bonus)
+        density_bonus = min(1.8, len(onset_arr) / max(1.0, n_bars_est * 2.8))
+        common_bonus = 0.18 if (num, den) in [(7, 8), (5, 4), (7, 4), (11, 8), (9, 8), (5, 8), (13, 8), (15, 16), (13, 16)] else 0.0
+        conf = min(0.98, 0.08 + best_phase_score / max(5.5, n_bars_est * len(groupings) * 0.45) + density_bonus * 0.22 + common_bonus)
         if conf > best["confidence"]:
             best = {
                 "numerator": num,
@@ -146,8 +155,11 @@ def detect_meter(beats: List[float], bpm: float, onsets_times: Optional[List[flo
     return best
 
 def _suggest_groupings(num: int, den: int) -> List[int]:
-    """Common prog groupings in eighth-note units. Always sums to correct eighths-per-bar."""
+    """Common prog groupings in eighth-note units. Always sums to correct eighths-per-bar. Fixed for /16."""
+    # Eighths per bar
     target = int(round(num * 8.0 / den))
+    if den == 16:
+        target = max(1, int(round(num / 2.0)))  # exact for odd 16ths approximated
     if target <= 0:
         return [2, 2]
     if den == 8:
@@ -161,6 +173,7 @@ def _suggest_groupings(num: int, den: int) -> List[int]:
             13: [3, 2, 2, 3, 3],
             15: [4, 4, 4, 3],
             17: [4, 4, 4, 5],
+            14: [2, 2, 3, 2, 2, 3],
         }
         g = mapping.get(num, [2] * (num // 2) + ([3] if num % 2 else []))
     elif den == 4:
@@ -181,10 +194,19 @@ def _suggest_groupings(num: int, den: int) -> List[int]:
         else:
             g = [2] * (num * 2)
     elif den == 16:
-        # Groupings in eighths (half the 16th count)
-        half = max(1, (num + 1) // 2)
-        g = _suggest_groupings(half, 8)
-        g = [x * 2 for x in g]
+        # Better mappings for common 16th meters, in eighths
+        mapping16 = {
+            7: [2, 2],   # approx 7/16 ~ 3.5 eighths → 4 or [2,1,1] but keep simple
+            9: [2, 2, 1],
+            11: [2, 2, 2],
+            13: [3, 2, 2],
+            15: [2, 2, 2, 2],
+            17: [2, 2, 2, 2, 1],
+            5: [2, 1],
+            19: [2, 2, 2, 2, 2],
+            21: [3, 2, 2, 2, 2],
+        }
+        g = mapping16.get(num, [2] * (target // 2) + ([1] if target % 2 else []))
     else:
         g = [2] * (target // 2)
     # Force exact sum
