@@ -135,6 +135,41 @@ def _generate_kick_pattern(groupings: List[int], style: str, bar_units: int) -> 
                 positions.append(pos + 1)
                 if random.random() < 0.5:
                     positions.append(pos + g - 1)
+        elif style == "group_gallop":
+            positions.append(pos)
+            if g >= 2:
+                positions.append(pos + 1)
+            if g >= 4 and random.random() < 0.4:
+                positions.append(pos + 2)
+        elif style == "djent_odd":
+            positions.append(pos)
+            if g >= 3:
+                positions.append(pos + g // 2)
+                if random.random() < 0.55:
+                    positions.append(pos + g - 1)
+        elif style == "poly_group":
+            positions.append(pos)
+            if g >= 2 and random.random() < 0.7:
+                positions.append(pos + max(1, g * 2 // 3))
+        elif style == "accent_sparse":
+            if pos == 0 or random.random() < 0.25:
+                positions.append(pos)
+        elif style == "odd_chug":
+            positions.append(pos)
+            for i in range(1, g, 1):
+                if (i % 2 == 0 or (g % 2 and i == g // 2)) and random.random() < 0.5:
+                    positions.append(pos + i)
+        elif style == "double_poly":
+            positions.append(pos)
+            if g >= 2:
+                positions.append(pos + 1)
+            if g >= 4:
+                positions.append(pos + g // 2)
+        elif style == "half_gallop":
+            if pos == 0 or random.random() < 0.3:
+                positions.append(pos)
+                if g >= 2:
+                    positions.append(pos + 1)
         else:
             positions.append(pos)
         pos += g
@@ -185,6 +220,32 @@ def _generate_snare_pattern(groupings: List[int], style: str, bar_units: int) ->
         elif style == "odd_sync":
             if g >= 3 and random.random() < 0.6:
                 positions.append(pos + g // 2)
+        elif style == "rim_ghost":
+            if idx % 2 == 1:
+                positions.append(pos)
+            if random.random() < 0.4:
+                positions.append(pos + max(0, g // 2))
+        elif style == "ghost_only":
+            if random.random() < 0.35:
+                positions.append(pos + g // 2)
+        elif style == "double_snare":
+            if idx % 2 == 1:
+                positions.append(pos)
+                if g >= 2:
+                    positions.append(pos + 1)
+        elif style == "off_prog":
+            if g >= 2 and random.random() < 0.55:
+                positions.append(pos + 1)
+        elif style == "sparse_rim":
+            if random.random() < 0.3:
+                positions.append(pos)
+        elif style == "accent_off":
+            if idx % 3 == 1:
+                positions.append(pos)
+        elif style == "poly_snare":
+            if g >= 3 and random.random() < 0.5:
+                positions.append(pos + g // 2)
+                positions.append(pos + g - 1)
         else:
             if idx % 2 == 1:
                 positions.append(pos)
@@ -256,6 +317,79 @@ def _add_fill(events: List[Dict], start_t: float, unit_dur: float, style: str, b
         _add_event(events, start_t, CHINA, _vel(108), 0.30)
         for i in range(5):
             _add_event(events, start_t + (i + 0.5) * unit_dur * 0.32, random.choice(toms), _vel(96), 0.035)
+    elif style == "flam_toms":
+        for i in range(5):
+            t = start_t + i * unit_dur * 0.42
+            tom = random.choice(toms)
+            _add_event(events, t, tom, _vel(105), 0.036)
+            _add_event(events, t + 0.008, tom, _vel(62, ghost=True), 0.015)
+    elif style == "snare_tom":
+        for i in range(6):
+            n = SNARE if i % 2 == 0 else random.choice(toms)
+            _add_event(events, start_t + i * unit_dur * 0.36, n, _vel(100), 0.030)
+    elif style == "double_stop":
+        _add_event(events, start_t, KICK, _vel(118), 0.024)
+        _add_event(events, start_t + 0.012, SNARE, _vel(110), 0.024)
+        _add_event(events, start_t + unit_dur * 0.5, TOM_FLOOR, _vel(105), 0.040)
+    elif style == "kick_tom":
+        for i in range(5):
+            n = KICK if i % 2 == 0 else random.choice(toms)
+            _add_event(events, start_t + i * unit_dur * 0.38, n, _vel(108), 0.028)
+    elif style == "odd_tom_roll":
+        for i in range(7):
+            _add_event(events, start_t + i * unit_dur * 0.30, random.choice(toms), _vel(98 + i * 2), 0.032)
+    elif style == "poly_snare":
+        for i in range(6):
+            _add_event(events, start_t + i * unit_dur * 0.33, SNARE if i % 2 else KICK, _vel(102), 0.026)
+    elif style == "kick_china":
+        _add_event(events, start_t, CHINA, _vel(115), 0.35)
+        _add_event(events, start_t + unit_dur * 0.4, KICK, _vel(112), 0.022)
+        _add_event(events, start_t + unit_dur * 0.8, SNARE, _vel(108), 0.024)
+    elif style == "flam_kick":
+        for i in range(4):
+            t = start_t + i * unit_dur * 0.48
+            _add_event(events, t, KICK, _vel(114), 0.022)
+            _add_event(events, t + 0.010, KICK_ALT, _vel(68, ghost=True), 0.014)
+    elif style == "sparse_tom":
+        for i in range(3):
+            _add_event(events, start_t + i * unit_dur * 0.6, random.choice(toms), _vel(95), 0.040)
+    elif style == "double_kick_fill":
+        for i in range(6):
+            _add_event(events, start_t + i * unit_dur * 0.28, KICK if i % 2 == 0 else KICK_ALT, _vel(110), 0.018)
+    elif style == "prog_odd_fill":
+        notes = [TOM_HI, SNARE, TOM_MID, KICK, TOM_LOW, SNARE_RIM]
+        for i, n in enumerate(notes):
+            _add_event(events, start_t + i * unit_dur * 0.36, n, _vel(106), 0.030)
+    elif style == "tom_snare_flam":
+        for i in range(4):
+            t = start_t + i * unit_dur * 0.45
+            _add_event(events, t, random.choice(toms), _vel(100), 0.034)
+            _add_event(events, t + 0.009, SNARE, _vel(70, ghost=True), 0.016)
+    elif style == "linear_kick":
+        notes = [KICK, SNARE, HAT_OPEN, TOM_MID, KICK]
+        for i, n in enumerate(notes):
+            _add_event(events, start_t + i * unit_dur * 0.40, n, _vel(104), 0.026)
+    elif style == "china_tom_roll":
+        _add_event(events, start_t, CHINA, _vel(112), 0.28)
+        for i in range(5):
+            _add_event(events, start_t + (i + 0.6) * unit_dur * 0.30, random.choice(toms), _vel(98), 0.032)
+    elif style == "blast_tom":
+        for i in range(8):
+            n = TOM_MID if i % 3 == 0 else (KICK if i % 2 == 0 else SNARE)
+            _add_event(events, start_t + i * unit_dur * 0.18, n, _vel(108), 0.014)
+    elif style == "rim_flam_roll":
+        for i in range(7):
+            t = start_t + i * unit_dur * 0.26
+            _add_event(events, t, SNARE_RIM, _vel(96 + i), 0.018)
+            if i % 2:
+                _add_event(events, t + 0.007, SNARE, _vel(55, ghost=True), 0.012)
+    elif style == "open_hat_fill":
+        for i in range(5):
+            _add_event(events, start_t + i * unit_dur * 0.40, HAT_OPEN, _vel(90 + i * 3), 0.050)
+    elif style == "polyrhythm_fill":
+        for i in range(7):
+            n = KICK if i % 3 == 0 else (SNARE if i % 2 else random.choice(toms))
+            _add_event(events, start_t + i * unit_dur * 0.32, n, _vel(102), 0.026)
     else:
         for i in range(4):
             _add_event(events, start_t + i * unit_dur * 0.45, random.choice(toms), _vel(98), 0.038)
@@ -396,6 +530,24 @@ def generate_variations(
                     note = HAT_OPEN if random.random() < 0.3 else HAT_PEDAL
                 elif hat_style == "china_ride_bell":
                     note = RIDE_BELL if p % 3 == 0 else (CHINA if p % 4 == 0 else RIDE)
+                elif hat_style == "ride_bell_sparse":
+                    note = RIDE_BELL if p % 4 == 0 else (RIDE if random.random() < 0.4 else HAT_CLOSED)
+                elif hat_style == "open_china":
+                    note = CHINA if p % 4 == 0 else HAT_OPEN
+                elif hat_style == "pedal_ride":
+                    note = RIDE if p % 2 == 0 else HAT_PEDAL
+                elif hat_style == "splash_mix":
+                    note = SPLASH if p % 5 == 0 else HAT_CLOSED
+                elif hat_style == "half_time_ride":
+                    note = RIDE if p % 2 == 0 else HAT_CLOSED
+                elif hat_style == "washes":
+                    note = HAT_OPEN if random.random() < 0.45 else CRASH
+                elif hat_style == "linear_hat":
+                    note = HAT_CLOSED if p % 2 else HAT_PEDAL
+                elif hat_style == "sparse_china":
+                    note = CHINA if p % 6 == 0 else HAT_CLOSED
+                elif hat_style == "bell_crash":
+                    note = CRASH if p % 4 == 0 else RIDE_BELL
                 else:
                     note = HAT_CLOSED
                 vel = _vel(74 if p % 2 else 96, accent=(p == 0))

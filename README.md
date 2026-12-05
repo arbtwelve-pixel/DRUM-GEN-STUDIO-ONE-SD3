@@ -6,7 +6,7 @@ Generates five variation takes of authentic metal/prog drum MIDI from guitar aud
 
 ## Features
 - Onset-based beat tracker with refined odd-time / prog time-signature detection: multi-band (HP/mid/LP) high-frequency emphasis, adaptive median threshold, smoothed spectral-flux onset, two-stage phase search, heavier downbeat weighting, more meter candidates (incl. 5/16 9/16 etc.), improved groupings, metal-range tempo bias + parabolic + octave correction, relative confidence. Correct bar length for any meter.
-- Authentic SD3 MIDI output: GM + common SD3 articulations, proper note-on/off sequencing (offs before ons), stuck-note prevention, tighter articulation-aware durations (hats ~7.5 ms, controlled kicks/snares, longer crashes), stronger metal velocity curve with accent boost, time-signature + tempo meta, track name.
+- Authentic SD3 MIDI output: GM + common SD3 articulations, proper note-on/off sequencing (offs before ons), stuck-note prevention, tighter articulation-aware durations (hats ~6.5 ms, controlled kicks/snares, longer crashes), stronger metal velocity curve with accent boost, time-signature + tempo meta, track name.
 - Further expanded variation diversity: themed takes (groove/gallop/blast/half-time/poly etc.) mixed with expanded combinatorial styles (more kick/snare/hat/fill variants including group_gallop, djent_odd, poly_group, rim_ghost, ghost_only, washes, polyrhythm_fill, blast_tom etc.), density, ghosts/flams/swing, double-bass, blast variants, humanized timing & velocity, syncopation. Fill placement clamped.
 - Correct bar length calculation for any meter (numerator/denominator consistent with groupings).
 - CLI to process audio and export MIDI takes
@@ -27,4 +27,4 @@ python -m src.main --audio path/to/guitar.wav --tempo 140 --meter 7/8 --variatio
 This is a logic scaffold. Full Studio One Extension would wrap this via the community Studio Pro Scripting API or as a companion tool exporting MIDI for drag-drop into SD3 tracks.
 
 ## Last refinement
-2026-12-05 — Improved beat tracker (multi-band onset, two-stage phase, more candidates/groupings, octave-aware tempo), expanded themed + combinatorial variation diversity, tighter SD3 MIDI durations and velocity curve for authenticity.
+2026-12-05 — Further improved beat tracker (tighter multi-band onset, denser tempo candidates, stronger metal-range bias, tighter phase windows, more meter candidates), expanded combinatorial variation diversity with full implementations for group_gallop/djent_odd/poly_group/rim_ghost etc., tighter SD3 MIDI durations (hats ~6.5 ms) and stronger velocity curve for authenticity.
