@@ -38,9 +38,9 @@ def main():
         from .beat_tracker import _suggest_groupings
         meter["groupings"] = _suggest_groupings(int(num), int(den))
 
-    print(f"Detected/using BPM={bpm:.1f} meter={meter['numerator']}/{meter['denominator']} groupings={meter['groupings']}")
+    print(f"Detected/using BPM={bpm:.1f} meter={meter['numerator']}/{meter['denominator']} groupings={meter['groupings']} conf={meter.get('confidence', 0):.2f}")
     takes = generate_variations(meter, bpm, n=args.variations, bars=args.bars)
-    paths = export_takes(takes, bpm, prefix=args.out)
+    paths = export_takes(takes, bpm, prefix=args.out, meter=meter)
     print("Exported:", paths)
     # Summary JSON
     summary = {"bpm": bpm, "meter": meter, "files": paths, "variations": len(takes)}
