@@ -6,7 +6,7 @@ import struct
 def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat: int = 480):
     """Write a Type 0 MIDI file with the given events. Events are sorted by absolute time.
     Uses proper note-on/off ordering to avoid stuck notes; SD3-compatible GM articulations.
-    Durations are respected; short hats/kicks, longer crashes.
+    Durations are respected; short hats/kicks, longer crashes. Channel 10 (0-based 9) for drums.
     """
     if not events:
         events = []
@@ -18,7 +18,9 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         # Slightly longer for crashes/china/rides for better SD3 response
         note = int(e["note"]) & 0x7F
         if note in (49, 57, 52, 51, 53):
-            base_dur = max(base_dur, 0.12)
+            base_dur = max(base_dur, 0.15)
+        elif note in (42, 44, 46):
+            base_dur = min(base_dur, 0.06)
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
         vel = max(1, min(127, int(e.get("velocity", 100))))
@@ -29,11 +31,14 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
 
     track = bytearray()
     last_tick = 0
+    # Optional track name
+    name = b"SD3 Drum Track"
+    track += _varlen(0) + bytes([0xFF, 0x03, len(name)]) + name
     for tick, typ, note, vel in timed:
         delta = max(0, tick - last_tick)
         last_tick = tick
         track += _varlen(delta)
-        status = 0x90 if typ == 0 else 0x80
+        status = 0x99 if typ == 0 else 0x89  # Channel 10 (9)
         track += bytes([status, note, vel])
     # End of track
     track += _varlen(0) + bytes([0xFF, 0x2F, 0x00])
