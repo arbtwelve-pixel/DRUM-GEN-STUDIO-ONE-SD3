@@ -1,12 +1,14 @@
-"""SD3-friendly MIDI writer (pure Python, no external deps)."""
+"""SD3-friendly MIDI writer (pure Python, no external deps). Tightened for authenticity."""
 from __future__ import annotations
 from typing import List, Dict
 import struct
 
-def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat: int = 480):
+def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat: int = 480,
+               meter: Dict = None):
     """Write a Type 0 MIDI file with the given events. Events are sorted by absolute time.
     Uses proper note-on/off ordering to avoid stuck notes; SD3-compatible GM articulations.
     Durations are respected; short hats/kicks, longer crashes. Channel 10 (0-based 9) for drums.
+    Includes time signature meta for better DAW/SD3 import.
     """
     if not events:
         events = []
@@ -18,9 +20,11 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         # Slightly longer for crashes/china/rides for better SD3 response
         note = int(e["note"]) & 0x7F
         if note in (49, 57, 52, 51, 53):
-            base_dur = max(base_dur, 0.15)
+            base_dur = max(base_dur, 0.18)
         elif note in (42, 44, 46):
-            base_dur = min(base_dur, 0.06)
+            base_dur = min(base_dur, 0.05)
+        elif note in (36, 35, 38, 40):
+            base_dur = max(0.03, min(base_dur, 0.08))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
         vel = max(1, min(127, int(e.get("velocity", 100))))
@@ -34,6 +38,18 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
     # Optional track name
     name = b"SD3 Drum Track"
     track += _varlen(0) + bytes([0xFF, 0x03, len(name)]) + name
+    # Time signature meta if provided (for better authenticity in SD3/DAW)
+    if meter:
+        num = meter.get("numerator", 4)
+        den = meter.get("denominator", 4)
+        # MIDI time sig: nn dd cc bb where dd is log2(den)
+        dd = 0
+        d = den
+        while d > 1:
+            d >>= 1
+            dd += 1
+        ts_data = bytes([num & 0xFF, dd & 0xFF, 24, 8])  # clocks, 32nds
+        track += _varlen(0) + bytes([0xFF, 0x58, 0x04]) + ts_data
     for tick, typ, note, vel in timed:
         delta = max(0, tick - last_tick)
         last_tick = tick
@@ -64,10 +80,10 @@ def _varlen(value: int) -> bytes:
         value >>= 7
     return bytes(reversed(buf))
 
-def export_takes(takes: List[List[Dict]], bpm: float, prefix: str = "take"):
+def export_takes(takes: List[List[Dict]], bpm: float, prefix: str = "take", meter: Dict = None):
     paths = []
     for i, events in enumerate(takes, 1):
         path = f"{prefix}_{i}.mid"
-        write_midi(events, path, bpm=bpm)
+        write_midi(events, path, bpm=bpm, meter=meter)
         paths.append(path)
     return paths
