@@ -26,7 +26,7 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         elif note in (51, 53):  # ride / bell
             base_dur = max(base_dur, 0.18)
         elif note in (42, 44, 46):  # hats
-            base_dur = min(base_dur, 0.015)  # even tighter for SD3 response
+            base_dur = min(base_dur, 0.012)  # tighter for SD3 response
         elif note in (36, 35, 38, 40, 37):  # kicks / snares
             base_dur = max(0.012, min(base_dur, 0.038))
         elif note in (48, 47, 45, 43, 41):  # toms
@@ -35,10 +35,12 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         tick_off = tick_on + dur_ticks
         # Velocity curve: slight compression + accent boost for more natural SD3 hits
         raw_vel = max(1, min(127, int(e.get("velocity", 100))))
-        vel = int(raw_vel ** 0.90) if raw_vel > 15 else raw_vel
-        # Slight accent boost for higher velocities
-        if raw_vel > 110:
-            vel = min(127, vel + 4)
+        vel = int(raw_vel ** 0.88) if raw_vel > 15 else raw_vel
+        # Accent boost for higher velocities (more punch on SD3)
+        if raw_vel > 105:
+            vel = min(127, vel + 6)
+        elif raw_vel > 90:
+            vel = min(127, vel + 2)
         vel = max(1, min(127, vel))
         timed.append((tick_on, 0, note, vel))
         timed.append((tick_off, 1, note, 0))

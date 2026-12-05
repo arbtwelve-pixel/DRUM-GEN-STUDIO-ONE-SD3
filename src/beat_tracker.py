@@ -130,10 +130,13 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 60, max_bpm: float = 22
     scores *= (0.55 + 0.45 * weights)
     best_idx = np.argmax(scores)
     best = bpm_candidates[best_idx]
-    # Local refinement
-    if best_idx > 0 and best_idx < len(bpm_candidates) - 1:
-        # simple parabolic-ish
-        best = best
+    # Local parabolic refinement for better precision
+    if 0 < best_idx < len(bpm_candidates) - 1:
+        y1, y2, y3 = scores[best_idx-1], scores[best_idx], scores[best_idx+1]
+        if y1 + y3 - 2*y2 != 0:
+            delta = 0.5 * (y1 - y3) / (y1 - 2*y2 + y3)
+            step = bpm_candidates[1] - bpm_candidates[0]
+            best = best + delta * step
     return float(np.clip(best, min_bpm, max_bpm))
 
 
