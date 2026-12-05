@@ -6,6 +6,7 @@ import struct
 def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat: int = 480):
     """Write a Type 0 MIDI file with the given events. Events are sorted by absolute time.
     Uses proper note-on/off ordering to avoid stuck notes; SD3-compatible GM articulations.
+    Durations are respected; short hats/kicks, longer crashes.
     """
     if not events:
         events = []
@@ -13,9 +14,13 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
     timed: List[tuple] = []  # (tick, type, note, vel) type 0=on, 1=off
     for e in events:
         tick_on = max(0, int(e["time"] * (bpm / 60.0) * ticks_per_beat))
-        dur_ticks = max(1, int(e.get("duration", 0.04) * (bpm / 60.0) * ticks_per_beat))
-        tick_off = tick_on + dur_ticks
+        base_dur = e.get("duration", 0.04)
+        # Slightly longer for crashes/china/rides for better SD3 response
         note = int(e["note"]) & 0x7F
+        if note in (49, 57, 52, 51, 53):
+            base_dur = max(base_dur, 0.12)
+        dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
+        tick_off = tick_on + dur_ticks
         vel = max(1, min(127, int(e.get("velocity", 100))))
         timed.append((tick_on, 0, note, vel))
         timed.append((tick_off, 1, note, 0))
