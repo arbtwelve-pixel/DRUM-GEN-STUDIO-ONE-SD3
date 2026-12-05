@@ -288,37 +288,58 @@ def generate_variations(
         "group", "gallop", "straight", "syncopated", "djent", "double_group",
         "chug", "sparse", "prog_accent", "odd_group", "blast_kick", "polyrhythm",
         "chug_gallop", "half_time", "triplet_gallop", "prog_chug", "odd_poly",
+        "group_gallop", "djent_odd", "poly_group", "accent_sparse", "odd_chug",
+        "double_poly", "half_gallop", "linear_kick", "china_kick", "sparse_double",
     ]
     snare_styles = [
         "backbeat", "syncopated", "prog_odd", "rim", "sparse", "ghost_sync",
         "offbeat", "odd_backbeat", "flam_backbeat", "linear", "prog_rim", "odd_sync",
+        "rim_ghost", "ghost_only", "double_snare", "off_prog", "sparse_rim",
+        "accent_off", "poly_snare", "tom_snare", "china_snare",
     ]
     hat_styles = [
         "closed", "ride", "china", "open", "sparse", "bell", "half_open",
         "pedal_only", "ride_bell_mix", "open_sparse", "quarter_ride",
         "ride_china", "crash_accent", "open_pedal", "china_ride_bell",
+        "ride_bell_sparse", "open_china", "pedal_ride", "splash_mix",
+        "half_time_ride", "washes", "linear_hat", "sparse_china", "bell_crash",
     ]
     fill_styles = [
         "tom_roll", "snare_flam", "kick_snare", "china_crash", "linear",
         "blast_fill", "tom_flam", "snare_roll", "odd_group_fill", "poly_fill",
         "china_tom", "rim_roll", "kick_flam", "tom_china_roll",
+        "flam_toms", "snare_tom", "double_stop", "kick_tom", "odd_tom_roll",
+        "poly_snare", "kick_china", "flam_kick", "sparse_tom", "double_kick_fill",
+        "prog_odd_fill", "tom_snare_flam", "linear_kick", "china_tom_roll",
+        "blast_tom", "rim_flam_roll", "open_hat_fill", "polyrhythm_fill",
     ]
-    densities = [0.35, 0.48, 0.62, 0.55, 0.75, 0.42, 0.68, 0.50]
-    blast_modes = [False, False, True, False, True, False]
+    densities = [0.32, 0.45, 0.58, 0.52, 0.72, 0.40, 0.65, 0.48, 0.78, 0.38]
+    blast_modes = [False, False, True, False, True, False, True, False]
 
     takes: List[List[Dict]] = []
+    themes = [
+        {"kick": "group", "snare": "backbeat", "hat": "closed", "blast": False, "double": 0.2},
+        {"kick": "gallop", "snare": "syncopated", "hat": "ride", "blast": False, "double": 0.35},
+        {"kick": "blast_kick", "snare": "prog_odd", "hat": "sparse", "blast": True, "double": 0.5},
+        {"kick": "half_time", "snare": "sparse", "hat": "china", "blast": False, "double": 0.15},
+        {"kick": "polyrhythm", "snare": "odd_backbeat", "hat": "bell", "blast": False, "double": 0.4},
+        {"kick": "djent", "snare": "rim", "hat": "open", "blast": True, "double": 0.45},
+        {"kick": "prog_accent", "snare": "ghost_sync", "hat": "ride_bell_mix", "blast": False, "double": 0.3},
+        {"kick": "chug", "snare": "flam_backbeat", "hat": "half_open", "blast": False, "double": 0.55},
+    ]
     for take_idx in range(n):
         events: List[Dict] = []
-        # More combinatorial diversity: mix styles randomly but seeded
-        kick_style = random.choice(kick_styles)
-        snare_style = random.choice(snare_styles)
-        hat_style = random.choice(hat_styles)
+        # Themed base + random variation for diversity
+        theme = themes[take_idx % len(themes)]
+        kick_style = theme["kick"] if random.random() < 0.65 else random.choice(kick_styles)
+        snare_style = theme["snare"] if random.random() < 0.65 else random.choice(snare_styles)
+        hat_style = theme["hat"] if random.random() < 0.65 else random.choice(hat_styles)
         density = random.choice(densities)
-        use_blast = blast_modes[take_idx % len(blast_modes)] or random.random() < 0.25
-        use_double = random.random() < 0.4
+        use_blast = theme["blast"] or random.random() < 0.22
+        use_double = random.random() < theme["double"]
         fill_style = random.choice(fill_styles)
-        swing = random.uniform(0.0, 0.018) if random.random() < 0.3 else 0.0
-        ghost_prob = random.uniform(0.25, 0.55)
+        swing = random.uniform(0.0, 0.016) if random.random() < 0.28 else 0.0
+        ghost_prob = random.uniform(0.22, 0.58)
 
         for bar in range(bars):
             bar_start = bar * bar_dur

@@ -22,28 +22,28 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         note = int(e["note"]) & 0x7F
         # Articulation-aware durations for better SD3 response (tighter, more authentic)
         if note in (49, 57, 52, 55):  # crashes / china / splash
-            base_dur = max(base_dur, 0.34)
+            base_dur = max(base_dur, 0.36)
         elif note in (51, 53):  # ride / bell
-            base_dur = max(base_dur, 0.18)
-        elif note in (42, 44, 46):  # hats
-            base_dur = min(base_dur, 0.009)  # very tight for SD3 hat response
+            base_dur = max(base_dur, 0.16)
+        elif note in (42, 44, 46):  # hats — very short for crisp SD3 response
+            base_dur = min(base_dur, 0.0075)
         elif note in (36, 35, 38, 40, 37):  # kicks / snares
-            base_dur = max(0.009, min(base_dur, 0.028))
+            base_dur = max(0.008, min(base_dur, 0.024))
         elif note in (48, 47, 45, 43, 41):  # toms
-            base_dur = max(0.018, min(base_dur, 0.055))
+            base_dur = max(0.016, min(base_dur, 0.048))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
-        # Velocity curve: slight compression + accent boost for more natural SD3 hits
+        # Velocity curve: slight compression + stronger accent boost for metal punch
         raw_vel = max(1, min(127, int(e.get("velocity", 100))))
-        vel = int(raw_vel ** 0.84) if raw_vel > 10 else raw_vel
-        # Accent boost for higher velocities (more punch on SD3)
-        if raw_vel > 110:
-            vel = min(127, vel + 8)
-        elif raw_vel > 95:
-            vel = min(127, vel + 4)
-        # Slight boost for metal kicks/snares
-        if note in (36, 35, 38, 40) and raw_vel > 90:
-            vel = min(127, vel + 2)
+        vel = int(raw_vel ** 0.82) if raw_vel > 10 else raw_vel
+        # Accent boost
+        if raw_vel > 112:
+            vel = min(127, vel + 10)
+        elif raw_vel > 96:
+            vel = min(127, vel + 5)
+        # Extra punch on kicks/snares common in SD3 metal kits
+        if note in (36, 35, 38, 40) and raw_vel > 88:
+            vel = min(127, vel + 3)
         vel = max(1, min(127, vel))
         timed.append((tick_on, 0, note, vel))
         timed.append((tick_off, 1, note, 0))
