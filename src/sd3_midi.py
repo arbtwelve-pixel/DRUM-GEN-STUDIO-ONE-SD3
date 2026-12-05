@@ -18,29 +18,29 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
     timed: List[tuple] = []  # (tick, type, note, vel) type 0=on, 1=off
     for e in events:
         tick_on = max(0, int(e["time"] * (bpm / 60.0) * ticks_per_beat))
-        base_dur = e.get("duration", 0.04)
+        base_dur = e.get("duration", 0.035)
         note = int(e["note"]) & 0x7F
         # Articulation-aware durations for better SD3 response (tighter, more authentic)
         if note in (49, 57, 52, 55):  # crashes / china / splash
-            base_dur = max(base_dur, 0.32)
+            base_dur = max(base_dur, 0.36)
         elif note in (51, 53):  # ride / bell
-            base_dur = max(base_dur, 0.18)
+            base_dur = max(base_dur, 0.20)
         elif note in (42, 44, 46):  # hats
-            base_dur = min(base_dur, 0.012)  # tighter for SD3 response
+            base_dur = min(base_dur, 0.010)  # very tight for SD3 hat response
         elif note in (36, 35, 38, 40, 37):  # kicks / snares
-            base_dur = max(0.012, min(base_dur, 0.038))
+            base_dur = max(0.010, min(base_dur, 0.032))
         elif note in (48, 47, 45, 43, 41):  # toms
-            base_dur = max(0.022, min(base_dur, 0.07))
+            base_dur = max(0.020, min(base_dur, 0.065))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
         # Velocity curve: slight compression + accent boost for more natural SD3 hits
         raw_vel = max(1, min(127, int(e.get("velocity", 100))))
-        vel = int(raw_vel ** 0.88) if raw_vel > 15 else raw_vel
+        vel = int(raw_vel ** 0.86) if raw_vel > 12 else raw_vel
         # Accent boost for higher velocities (more punch on SD3)
-        if raw_vel > 105:
-            vel = min(127, vel + 6)
-        elif raw_vel > 90:
-            vel = min(127, vel + 2)
+        if raw_vel > 108:
+            vel = min(127, vel + 7)
+        elif raw_vel > 92:
+            vel = min(127, vel + 3)
         vel = max(1, min(127, vel))
         timed.append((tick_on, 0, note, vel))
         timed.append((tick_off, 1, note, 0))
