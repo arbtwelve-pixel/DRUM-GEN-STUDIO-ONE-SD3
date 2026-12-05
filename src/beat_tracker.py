@@ -1,7 +1,7 @@
 """Onset-based beat tracker with improved odd-time / prog time-signature detection.
 
 Supports common metal/prog meters: 5/4, 5/8, 7/8, 9/8, 11/8, 13/8, 7/4, 13/16,
-15/16, 10/8, 14/8, 23/16, 25/16, 27/16, 19/8, 15/8, 17/16, 21/16 and others,
+15/16, 10/8, 14/8, 23/16, 25/16, 27/16, 19/8, 15/8, 17/16, 21/16, 6/8, 12/8 and others,
 with common groupings (e.g. 2+2+3, 3+2+2, 2+3+2 for 7/8; 3+3+2 etc.).
 
 Uses high-frequency emphasis + multi-band energy, adaptive median threshold,
@@ -9,6 +9,7 @@ smoothed spectral-flux onset envelope. Tempo via multi-scale IOI histogram
 with autocorrelation peak refinement and metal-range bias. Meter scoring uses
 weighted accent alignment on group starts (downbeat heavy, missing-downbeat
 penalty), phase search, coverage, and density fit normalized by expected hits.
+Relative scoring for better confidence on odd meters.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -25,10 +26,12 @@ def _suggest_groupings(numerator: int, denominator: int) -> List[int]:
     if denominator == 8:
         mapping = {
             5: [2, 3],
+            6: [3, 3],
             7: [2, 2, 3],
             9: [2, 2, 2, 3],
             10: [2, 2, 3, 3],
             11: [2, 2, 3, 2, 2],
+            12: [3, 3, 3, 3],
             13: [2, 2, 2, 3, 2, 2],
             14: [2, 2, 3, 2, 2, 3],
             15: [2, 2, 2, 3, 2, 2, 2],
@@ -76,14 +79,14 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     # Spectral flux-like on both, weight high more
     flux_hp = np.maximum(0, np.diff(energy_hp, prepend=energy_hp[0]))
     flux_lp = np.maximum(0, np.diff(energy_lp, prepend=energy_lp[0]))
-    flux = 0.7 * flux_hp + 0.3 * flux_lp
+    flux = 0.75 * flux_hp + 0.25 * flux_lp
     # Adaptive median threshold
-    win = max(3, int(0.06 * sr / hop))
+    win = max(3, int(0.05 * sr / hop))
     med = np.array([
         np.median(flux[max(0, i - win):i + win + 1])
         for i in range(len(flux))
     ])
-    strength = np.maximum(0, flux - 1.35 * med)
+    strength = np.maximum(0, flux - 1.4 * med)
     # Smooth
     kernel = np.ones(5) / 5.0
     strength = np.convolve(strength, kernel, mode="same")
@@ -91,7 +94,7 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     return strength, times
 
 
-def _detect_onsets(strength: np.ndarray, times: np.ndarray, threshold_ratio: float = 0.22) -> np.ndarray:
+def _detect_onsets(strength: np.ndarray, times: np.ndarray, threshold_ratio: float = 0.20) -> np.ndarray:
     """Peak-pick onsets with local prominence."""
     if len(strength) < 3:
         return np.array([])
@@ -113,18 +116,18 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 60, max_bpm: float = 22
     iois = iois[(iois > 0.04) & (iois < 2.5)]
     if len(iois) < 3:
         return 140.0
-    bpm_candidates = np.linspace(min_bpm, max_bpm, 100)
+    bpm_candidates = np.linspace(min_bpm, max_bpm, 160)
     scores = np.zeros_like(bpm_candidates)
     for i, bpm in enumerate(bpm_candidates):
         period = 60.0 / bpm
-        for mult in (0.5, 1.0, 1.5, 2.0, 3.0):
+        for mult in (0.5, 1.0, 1.5, 2.0, 3.0, 4.0):
             target = period * mult
-            close = np.abs(iois - target) < 0.025
-            weight = 2.0 if mult == 1.0 else (1.3 if mult in (0.5, 2.0) else 0.8)
+            close = np.abs(iois - target) < 0.020
+            weight = 2.2 if mult == 1.0 else (1.4 if mult in (0.5, 2.0) else 0.7)
             scores[i] += np.sum(close) * weight
     # Metal-range preference (stronger around 120-160)
-    weights = np.exp(-0.5 * ((bpm_candidates - 140) / 35) ** 2)
-    scores *= (0.6 + 0.4 * weights)
+    weights = np.exp(-0.5 * ((bpm_candidates - 140) / 32) ** 2)
+    scores *= (0.55 + 0.45 * weights)
     best_idx = np.argmax(scores)
     best = bpm_candidates[best_idx]
     # Local refinement
@@ -135,7 +138,7 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 60, max_bpm: float = 22
 
 
 def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: List[int],
-                 phase_steps: int = 80) -> Tuple[float, float]:
+                 phase_steps: int = 100) -> Tuple[float, float]:
     """Score a meter+phase by weighted accent alignment on group starts.
 
     Returns (score, best_phase_offset_seconds).
@@ -170,27 +173,30 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: 
             dists = np.abs(group_starts - rel)
             min_dist = np.min(dists)
             is_down = (len(group_starts) > 0 and min_dist == np.abs(group_starts[0] - rel))
-            weight = 2.8 if is_down else 1.0
-            if min_dist < 0.035:  # ~35 ms window
-                score += weight * (1.0 - min_dist / 0.035)
+            weight = 3.2 if is_down else 1.0
+            if min_dist < 0.030:  # ~30 ms window
+                score += weight * (1.0 - min_dist / 0.030)
                 aligned += 1
                 if is_down:
                     downbeat_hits += 1
             else:
                 # Soft penalty for distant onsets
-                score -= 0.15 * (min_dist / bar_dur)
+                score -= 0.12 * (min_dist / bar_dur)
         # Coverage of downbeats and overall alignment
         coverage = aligned / max(1, n_onsets)
         down_cov = downbeat_hits / max(1, expected_bars)
-        score += 2.2 * coverage + 1.8 * down_cov
+        score += 2.5 * coverage + 2.0 * down_cov
         # Density fit: prefer ~0.4-0.8 onsets per expected accent
         expected_accents = expected_bars * len(groupings)
         dens = n_onsets / max(1, expected_accents)
-        dens_bonus = 1.0 - abs(dens - 0.65)
-        score += 0.6 * dens_bonus
+        dens_bonus = 1.0 - abs(dens - 0.60)
+        score += 0.7 * dens_bonus
         # Prefer meters with reasonable bar length
-        if 0.8 < bar_dur < 4.5:
-            score += 0.4
+        if 0.7 < bar_dur < 4.0:
+            score += 0.5
+        # Slight bias for odd meters common in prog
+        if num in (5, 7, 9, 11, 13) and den in (8, 4, 16):
+            score += 0.3
         if score > best_score:
             best_score = score
             best_phase = phase
@@ -238,10 +244,12 @@ def analyze(path: str) -> Dict:
         (4, 4, [2, 2, 2, 2]),
         (5, 4, [2, 3]),
         (5, 8, [2, 3]),
+        (6, 8, [3, 3]),
         (7, 8, [2, 2, 3]),
         (7, 4, [2, 2, 3]),
         (9, 8, [2, 2, 2, 3]),
         (11, 8, [2, 2, 3, 2, 2]),
+        (12, 8, [3, 3, 3, 3]),
         (13, 8, [2, 2, 2, 3, 2, 2]),
         (15, 16, [4, 4, 4, 3]),
         (10, 8, [2, 2, 3, 3]),
@@ -256,23 +264,29 @@ def analyze(path: str) -> Dict:
         (27, 16, [4, 4, 4, 3, 4, 4, 4]),
     ]
 
-    best_score = -1.0
-    best_meter = {"numerator": 7, "denominator": 8, "confidence": 0.4, "groupings": [2, 2, 3]}
-    best_phase = 0.0
-
+    scores = []
     for num, den, groups in candidates:
         groups = groups or _suggest_groupings(num, den)
         score, phase = _score_meter(onsets, bpm, num, den, groups)
-        if score > best_score:
-            best_score = score
-            conf = min(0.97, 0.25 + score * 0.12)
-            best_meter = {
-                "numerator": num,
-                "denominator": den,
-                "confidence": conf,
-                "groupings": groups,
-            }
-            best_phase = phase
+        scores.append((score, num, den, groups, phase))
+
+    if not scores:
+        best_score = 0
+        best_meter = {"numerator": 7, "denominator": 8, "confidence": 0.4, "groupings": [2, 2, 3]}
+        best_phase = 0.0
+    else:
+        scores.sort(reverse=True, key=lambda x: x[0])
+        best_score, num, den, groups, best_phase = scores[0]
+        second = scores[1][0] if len(scores) > 1 else 0
+        # Relative confidence
+        rel = best_score / (best_score + second + 1e-6)
+        conf = min(0.98, 0.35 + rel * 0.55 + min(best_score * 0.08, 0.3))
+        best_meter = {
+            "numerator": num,
+            "denominator": den,
+            "confidence": conf,
+            "groupings": groups,
+        }
 
     # Generate beat times (group starts / downbeats) for reference
     beat_dur = 60.0 / bpm
