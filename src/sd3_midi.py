@@ -24,7 +24,7 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         elif note in (51, 53):  # ride / bell
             base_dur = max(base_dur, 0.18)
         elif note in (42, 44, 46):  # hats
-            base_dur = min(base_dur, 0.024)
+            base_dur = min(base_dur, 0.020)  # tighter for SD3 response
         elif note in (36, 35, 38, 40, 37):  # kicks / snares
             base_dur = max(0.016, min(base_dur, 0.048))
         elif note in (48, 47, 45, 43, 41):  # toms
