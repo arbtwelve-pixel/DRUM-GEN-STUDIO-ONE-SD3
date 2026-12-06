@@ -205,6 +205,15 @@ def _generate_kick_pattern(groupings: List[int], style: str, bar_units: int) -> 
                 positions.append(pos + 1)
                 if random.random() < 0.55:
                     positions.append(pos + g - 1)
+
+        elif style == "linear_kick":
+            if random.random() < 0.45:
+                positions.append(pos + g // 3)
+        elif style == "sparse_double":
+            if random.random() < 0.35:
+                positions.append(pos)
+                if g >= 2 and random.random() < 0.5:
+                    positions.append(pos + 1)
         else:
             positions.append(pos)
         pos += g
@@ -513,14 +522,18 @@ def generate_variations(
         {"kick": "tool_odd", "snare": "prog_rim", "hat": "ride_bell_sparse", "blast": False, "double": 0.25, "name": "tool"},
         {"kick": "blast_gallop", "snare": "blast_snare", "hat": "open_sparse", "blast": True, "double": 0.52, "name": "blast_gallop"},
         {"kick": "odd_poly", "snare": "accent_off", "hat": "quarter_ride", "blast": False, "double": 0.35, "name": "odd_poly"},
+        {"kick": "poly_group", "snare": "odd_sync", "hat": "ride_china", "blast": False, "double": 0.40, "name": "poly_chug"},
+        {"kick": "tool_odd", "snare": "tool_rim", "hat": "bell", "blast": False, "double": 0.30, "name": "tool_poly"},
+        {"kick": "blast_kick", "snare": "blast_snare", "hat": "sparse", "blast": True, "double": 0.60, "name": "blast_odd"},
+        {"kick": "meshuggah", "snare": "ghost_only", "hat": "half_open", "blast": True, "double": 0.48, "name": "meshuggah_ghost"},
     ]
     for take_idx in range(n):
         events: List[Dict] = []
         # Themed base + controlled random variation for diversity (less override so themes stay distinct)
         theme = themes[take_idx % len(themes)]
-        kick_style = theme["kick"] if random.random() < 0.88 else random.choice(kick_styles)
-        snare_style = theme["snare"] if random.random() < 0.85 else random.choice(snare_styles)
-        hat_style = theme["hat"] if random.random() < 0.80 else random.choice(hat_styles)
+        kick_style = theme["kick"] if random.random() < 0.90 else random.choice(kick_styles)
+        snare_style = theme["snare"] if random.random() < 0.87 else random.choice(snare_styles)
+        hat_style = theme["hat"] if random.random() < 0.82 else random.choice(hat_styles)
         density = random.choice(densities)
         use_blast = theme["blast"] or random.random() < 0.22
         use_double = random.random() < theme["double"]
