@@ -170,6 +170,21 @@ def _generate_kick_pattern(groupings: List[int], style: str, bar_units: int) -> 
                 positions.append(pos)
                 if g >= 2:
                     positions.append(pos + 1)
+        elif style == "meshuggah":
+            # Dense, off-kilter 16th-style chugs common in Meshuggah-inspired prog
+            for i in range(g):
+                if i % 3 != 1 or random.random() < 0.55:
+                    positions.append(pos + i)
+        elif style == "ghost_gallop":
+            positions.append(pos)
+            if g >= 2:
+                positions.append(pos + 1)
+            if random.random() < 0.4:
+                positions.append(pos + max(0, g - 1))
+        elif style == "poly_blast":
+            for i in range(0, g, 1):
+                if random.random() < 0.72:
+                    positions.append(pos + i)
         else:
             positions.append(pos)
         pos += g
@@ -424,6 +439,7 @@ def generate_variations(
         "chug_gallop", "half_time", "triplet_gallop", "prog_chug", "odd_poly",
         "group_gallop", "djent_odd", "poly_group", "accent_sparse", "odd_chug",
         "double_poly", "half_gallop", "linear_kick", "china_kick", "sparse_double",
+        "meshuggah", "ghost_gallop", "poly_blast",
     ]
     snare_styles = [
         "backbeat", "syncopated", "prog_odd", "rim", "sparse", "ghost_sync",
@@ -452,22 +468,24 @@ def generate_variations(
 
     takes: List[List[Dict]] = []
     themes = [
-        {"kick": "group", "snare": "backbeat", "hat": "closed", "blast": False, "double": 0.2},
-        {"kick": "gallop", "snare": "syncopated", "hat": "ride", "blast": False, "double": 0.35},
-        {"kick": "blast_kick", "snare": "prog_odd", "hat": "sparse", "blast": True, "double": 0.5},
-        {"kick": "half_time", "snare": "sparse", "hat": "china", "blast": False, "double": 0.15},
-        {"kick": "polyrhythm", "snare": "odd_backbeat", "hat": "bell", "blast": False, "double": 0.4},
-        {"kick": "djent", "snare": "rim", "hat": "open", "blast": True, "double": 0.45},
-        {"kick": "prog_accent", "snare": "ghost_sync", "hat": "ride_bell_mix", "blast": False, "double": 0.3},
-        {"kick": "chug", "snare": "flam_backbeat", "hat": "half_open", "blast": False, "double": 0.55},
+        {"kick": "group", "snare": "backbeat", "hat": "closed", "blast": False, "double": 0.18, "name": "groove"},
+        {"kick": "gallop", "snare": "syncopated", "hat": "ride", "blast": False, "double": 0.32, "name": "gallop"},
+        {"kick": "blast_kick", "snare": "prog_odd", "hat": "sparse", "blast": True, "double": 0.48, "name": "blast"},
+        {"kick": "half_time", "snare": "sparse", "hat": "china", "blast": False, "double": 0.12, "name": "half"},
+        {"kick": "polyrhythm", "snare": "odd_backbeat", "hat": "bell", "blast": False, "double": 0.38, "name": "poly"},
+        {"kick": "meshuggah", "snare": "rim_ghost", "hat": "ride_bell_mix", "blast": True, "double": 0.55, "name": "meshuggah"},
+        {"kick": "djent_odd", "snare": "ghost_sync", "hat": "open", "blast": False, "double": 0.42, "name": "djent"},
+        {"kick": "ghost_gallop", "snare": "flam_backbeat", "hat": "half_open", "blast": False, "double": 0.28, "name": "ghost"},
+        {"kick": "poly_blast", "snare": "poly_snare", "hat": "sparse_china", "blast": True, "double": 0.50, "name": "polyblast"},
+        {"kick": "prog_chug", "snare": "odd_sync", "hat": "washes", "blast": False, "double": 0.22, "name": "chug"},
     ]
     for take_idx in range(n):
         events: List[Dict] = []
-        # Themed base + random variation for diversity
+        # Themed base + controlled random variation for diversity (less override so themes stay distinct)
         theme = themes[take_idx % len(themes)]
-        kick_style = theme["kick"] if random.random() < 0.65 else random.choice(kick_styles)
-        snare_style = theme["snare"] if random.random() < 0.65 else random.choice(snare_styles)
-        hat_style = theme["hat"] if random.random() < 0.65 else random.choice(hat_styles)
+        kick_style = theme["kick"] if random.random() < 0.82 else random.choice(kick_styles)
+        snare_style = theme["snare"] if random.random() < 0.82 else random.choice(snare_styles)
+        hat_style = theme["hat"] if random.random() < 0.78 else random.choice(hat_styles)
         density = random.choice(densities)
         use_blast = theme["blast"] or random.random() < 0.22
         use_double = random.random() < theme["double"]
@@ -559,12 +577,18 @@ def generate_variations(
                 crash_note = CRASH if take_idx % 2 == 0 else CHINA
                 _add_event(events, bar_start, crash_note, _vel(118, accent=True), 0.45)
 
+            # Occasional mid-phrase fill on even bars for variation diversity
+            if bar > 0 and bar % 4 == 3 and random.random() < 0.35 and bars > 4:
+                mid_fill_start = bar_start + max(0, bar_units - 5) * unit_dur
+                if mid_fill_start < (bar + 1) * bar_dur - 0.15:
+                    _add_fill(events, mid_fill_start, unit_dur, random.choice(fill_styles[:8]), bpm)
+
             # Blast variant on some takes (short bursts)
-            if use_blast and bar % 2 == 1 and random.random() < 0.60:
+            if use_blast and bar % 2 == 1 and random.random() < 0.55:
                 blast_start = bar_start + max(0, bar_units - 6) * unit_dur
-                for i in range(10):
+                for i in range(9):
                     nt = KICK if i % 2 == 0 else SNARE
-                    _add_event(events, blast_start + i * (unit_dur * 0.20), nt, _vel(104), 0.014)
+                    _add_event(events, blast_start + i * (unit_dur * 0.18), nt, _vel(106), 0.012)
 
         # Fill near the end (last bar), clamped
         if bars >= 2:

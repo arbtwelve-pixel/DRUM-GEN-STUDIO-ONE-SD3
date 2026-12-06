@@ -42,7 +42,7 @@ def main():
         elif groups:
             meter["groupings"] = groups
         else:
-            meter["groupings"] = [2, 2, 3]
+            meter["groupings"] = [2, 2, 3] if int(den) == 8 else [4, 4, 4, 3]
 
     print(f"Detected/using BPM={bpm:.1f} meter={meter['numerator']}/{meter['denominator']} groupings={meter['groupings']} conf={meter.get('confidence', 0):.2f}")
     takes = generate_variations(meter, bpm, n=args.variations, bars=args.bars)

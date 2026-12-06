@@ -106,14 +106,14 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     flux_hp = np.maximum(0, np.diff(energy_hp, prepend=energy_hp[0]))
     flux_mid = np.maximum(0, np.diff(energy_mid, prepend=energy_mid[0]))
     flux_lp = np.maximum(0, np.diff(energy_lp, prepend=energy_lp[0]))
-    flux = 0.82 * flux_hp + 0.12 * flux_mid + 0.06 * flux_lp
+    flux = 0.88 * flux_hp + 0.09 * flux_mid + 0.03 * flux_lp
     # Adaptive median threshold (tighter for transient prog riffs)
     win = max(3, int(0.040 * sr / hop))
     med = np.array([
         np.median(flux[max(0, i - win):i + win + 1])
         for i in range(len(flux))
     ])
-    strength = np.maximum(0, flux - 1.28 * med)
+    strength = np.maximum(0, flux - 1.35 * med)
     # Light smoothing
     kernel = np.ones(3) / 3.0
     strength = np.convolve(strength, kernel, mode="same")
@@ -152,9 +152,9 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 55, max_bpm: float = 24
             close = np.abs(iois - target) < 0.012
             weight = 3.0 if mult == 1.0 else (1.8 if mult in (0.5, 2.0) else 0.45)
             scores[i] += np.sum(close) * weight
-    # Stronger metal-range preference (118-168 for prog/metal)
-    weights = np.exp(-0.5 * ((bpm_candidates - 145) / 26) ** 2)
-    scores *= (0.35 + 0.65 * weights)
+    # Stronger metal-range preference (120-165 for prog/metal)
+    weights = np.exp(-0.5 * ((bpm_candidates - 148) / 22) ** 2)
+    scores *= (0.28 + 0.72 * weights)
     best_idx = np.argmax(scores)
     best = bpm_candidates[best_idx]
     # Parabolic refinement
@@ -213,25 +213,28 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: 
             dists = np.minimum(dists, 1.0 - dists)
             min_dist = np.min(dists)
             is_down = (len(group_starts) > 0 and np.argmin(dists) == 0)
-            weight = 4.8 if is_down else 1.42
-            if min_dist < 0.018:  # tighter window for prog precision
-                score += weight * (1.0 - min_dist / 0.018)
+            weight = 5.2 if is_down else 1.55
+            if min_dist < 0.015:  # tighter window for prog precision
+                score += weight * (1.0 - min_dist / 0.015)
                 aligned += 1
                 if is_down:
                     downbeat_hits += 1
             else:
-                score -= 0.08 * min_dist
+                score -= 0.10 * min_dist
         coverage = aligned / max(1, n_onsets)
         down_cov = downbeat_hits / max(1.0, expected_bars)
-        score += 3.6 * coverage + 3.2 * down_cov
+        score += 4.0 * coverage + 3.6 * down_cov
         expected_accents = expected_bars * len(groupings)
         dens = n_onsets / max(1.0, expected_accents)
-        dens_bonus = 1.0 - abs(dens - 0.48)
-        score += 1.15 * dens_bonus
-        if 0.42 < bar_dur < 4.5:
-            score += 0.60
-        if num in (5, 7, 9, 11, 13, 15, 17, 19) and den in (8, 4, 16):
-            score += 0.55
+        dens_bonus = 1.0 - abs(dens - 0.45)
+        score += 1.25 * dens_bonus
+        if 0.38 < bar_dur < 4.2:
+            score += 0.70
+        if num in (5, 7, 9, 11, 13, 15, 17, 19, 21, 23) and den in (8, 4, 16):
+            score += 0.75
+        # Prefer common prog groupings length
+        if 2 <= len(groupings) <= 5:
+            score += 0.35
         return score
 
     # Coarse search
