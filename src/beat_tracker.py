@@ -106,14 +106,14 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     flux_hp = np.maximum(0, np.diff(energy_hp, prepend=energy_hp[0]))
     flux_mid = np.maximum(0, np.diff(energy_mid, prepend=energy_mid[0]))
     flux_lp = np.maximum(0, np.diff(energy_lp, prepend=energy_lp[0]))
-    flux = 0.95 * flux_hp + 0.04 * flux_mid + 0.01 * flux_lp
+    flux = 0.96 * flux_hp + 0.03 * flux_mid + 0.01 * flux_lp
     # Adaptive median threshold (tighter for transient prog riffs)
-    win = max(3, int(0.038 * sr / hop))
+    win = max(3, int(0.032 * sr / hop))
     med = np.array([
         np.median(flux[max(0, i - win):i + win + 1])
         for i in range(len(flux))
     ])
-    strength = np.maximum(0, flux - 1.12 * med)
+    strength = np.maximum(0, flux - 1.08 * med)
     # Light smoothing
     kernel = np.ones(3) / 3.0
     strength = np.convolve(strength, kernel, mode="same")
@@ -121,7 +121,7 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     return strength, times
 
 
-def _detect_onsets(strength: np.ndarray, times: np.ndarray, threshold_ratio: float = 0.14) -> np.ndarray:
+def _detect_onsets(strength: np.ndarray, times: np.ndarray, threshold_ratio: float = 0.12) -> np.ndarray:
     """Peak-pick with local prominence and slightly lower threshold for denser prog riffs."""
     if len(strength) < 3:
         return np.array([])
@@ -152,9 +152,9 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 55, max_bpm: float = 24
             close = np.abs(iois - target) < 0.011
             weight = 3.2 if mult == 1.0 else (1.9 if mult in (0.5, 2.0) else 0.40)
             scores[i] += np.sum(close) * weight
-    # Stronger metal-range preference (center ~148 for prog/metal)
-    weights = np.exp(-0.5 * ((bpm_candidates - 150) / 16) ** 2)
-    scores *= (0.25 + 0.75 * weights)
+    # Stronger metal-range preference (center ~152 for prog/metal)
+    weights = np.exp(-0.5 * ((bpm_candidates - 152) / 14) ** 2)
+    scores *= (0.20 + 0.80 * weights)
     best_idx = np.argmax(scores)
     best = bpm_candidates[best_idx]
     # Parabolic refinement
@@ -178,7 +178,7 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 55, max_bpm: float = 24
 
 
 def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: List[int],
-                 phase_steps: int = 400) -> Tuple[float, float]:
+                 phase_steps: int = 480) -> Tuple[float, float]:
     """Score meter+phase by weighted accent alignment on group starts.
 
     Two-stage phase search (coarse then fine around top). Heavy downbeat weight,
@@ -213,9 +213,9 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: 
             dists = np.minimum(dists, 1.0 - dists)
             min_dist = np.min(dists)
             is_down = (len(group_starts) > 0 and np.argmin(dists) == 0)
-            weight = 7.0 if is_down else 1.65
-            if min_dist < 0.009:  # tighter window for prog precision
-                score += weight * (1.0 - min_dist / 0.009)
+            weight = 7.5 if is_down else 1.55
+            if min_dist < 0.0075:  # tighter window for prog precision
+                score += weight * (1.0 - min_dist / 0.0075)
                 aligned += 1
                 if is_down:
                     downbeat_hits += 1
@@ -223,11 +223,11 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: 
                 score -= 0.08 * min_dist
         coverage = aligned / max(1, n_onsets)
         down_cov = downbeat_hits / max(1.0, expected_bars)
-        score += 4.2 * coverage + 3.8 * down_cov
+        score += 4.5 * coverage + 4.0 * down_cov
         expected_accents = expected_bars * len(groupings)
         dens = n_onsets / max(1.0, expected_accents)
-        dens_bonus = 1.0 - abs(dens - 0.42)
-        score += 1.35 * dens_bonus
+        dens_bonus = 1.0 - abs(dens - 0.38)
+        score += 1.45 * dens_bonus
         if 0.35 < bar_dur < 4.5:
             score += 0.80
         if num in (5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27) and den in (8, 4, 16):
