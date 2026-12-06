@@ -2,24 +2,25 @@
 
 Supports common metal/prog meters: 5/4, 5/8, 7/8, 9/8, 11/8, 13/8, 7/4, 13/16,
 15/16, 10/8, 14/8, 15/8, 17/16, 19/8, 21/16, 23/16, 25/16, 27/16, 6/8, 12/8,
-and additional (5/16, 9/16, 11/16, 17/8 etc.) with common groupings (2+2+3,
+and additional (5/16, 9/16, 11/16, 17/8, 29/16, 31/16 etc.) with common groupings (2+2+3,
 3+2+2, 2+3+2 for 7/8; 3+3+2; 4+3 etc.).
 
 Uses high-frequency emphasis + multi-band energy (HP/mid/LP), adaptive median
-threshold, smoothed spectral-flux onset envelope with sharper transient bias.
-Tempo via multi-scale IOI histogram with metal-range preference, parabolic
-refinement, and simple octave/double-time correction. Meter scoring uses
-weighted accent alignment on group starts (heavy downbeat + group-start
-priority, soft distant-onset penalty), two-stage phase search, coverage,
-density fit, and relative confidence. Multiple grouping candidates per meter
-are scored; best retained.
+threshold, smoothed spectral-flux onset envelope with sharper transient bias
+and multi-hop residual for denser riffs. Tempo via multi-scale IOI histogram
+with metal-range preference, parabolic refinement, and octave/double-time
+correction. Meter scoring uses weighted accent alignment on group starts
+(heavy downbeat + group-start priority, soft distant-onset penalty), two-stage
+phase search, coverage, density fit, relative confidence, and slight odd-meter
+boost for prog. Multiple grouping candidates per meter are scored; best retained.
 
 Bar length always correct: quarters_per_bar = (num/den)*4; units consistent
 with denominator so /4, /8, /16 meters work.
 
-Refinements: tighter onset threshold (0.065), stronger odd-meter scoring,
-improved group-start priority, better density fit for prog riffs, and
-expanded candidate set for complex odd meters.
+Refinements: tighter onset threshold (0.058), stronger odd-meter scoring and
+group-start priority, improved density fit for complex prog riffs, expanded
+candidate set including extreme odd meters, multi-scale onset residual, and
+better phase locking for irregular accents.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -111,6 +112,9 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     flux_mid = np.maximum(0, np.diff(energy_mid, prepend=energy_mid[0]))
     flux_lp = np.maximum(0, np.diff(energy_lp, prepend=energy_lp[0]))
     flux = 0.96 * flux_hp + 0.03 * flux_mid + 0.01 * flux_lp
+    # Multi-scale residual for denser transient detection
+    flux_res = np.maximum(0, flux - np.convolve(flux, np.ones(5)/5.0, mode="same"))
+    flux = 0.82 * flux + 0.18 * flux_res
     # Adaptive median threshold (tighter for transient prog riffs)
     win = max(3, int(0.032 * sr / hop))
     med = np.array([
@@ -125,7 +129,7 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     return strength, times
 
 
-def _detect_onsets(strength: np.ndarray, times: np.ndarray, threshold_ratio: float = 0.065) -> np.ndarray:
+def _detect_onsets(strength: np.ndarray, times: np.ndarray, threshold_ratio: float = 0.058) -> np.ndarray:
     """Peak-pick with local prominence and lower threshold for denser prog riffs."""
     if len(strength) < 3:
         return np.array([])
@@ -234,8 +238,8 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: 
         score += 1.55 * dens_bonus
         if 0.35 < bar_dur < 4.5:
             score += 0.85
-        if num in (5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27) and den in (8, 4, 16):
-            score += 1.65  # stronger odd-meter bias for prog
+        if num in (5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31) and den in (8, 4, 16):
+            score += 1.85  # stronger odd-meter bias for prog
         # Prefer common prog groupings length
         if 2 <= len(groupings) <= 6:
             score += 0.45
@@ -305,7 +309,8 @@ def analyze(path: str) -> Dict:
         (17, 16), (19, 8), (21, 16), (23, 16), (25, 16), (27, 16), (17, 8),
         (8, 8), (16, 16), (5, 16), (9, 16), (11, 16), (3, 4), (6, 4),
         (21, 8), (19, 16), (23, 8), (25, 8), (27, 8), (13, 4), (15, 4),
-        (29, 16), (31, 16), (11, 4), (9, 4), (18, 8),
+        (29, 16), (31, 16), (11, 4), (9, 4), (18, 8), (22, 8), (26, 16),
+        (28, 16), (30, 16), (14, 16), (16, 8),
     ]
 
     scores = []

@@ -52,6 +52,11 @@ STYLES = [
     "poly_3_over_4",
     "odd_fill_cascade",
     "ghost_ride_metal",
+    "meshuggah_4over3",
+    "tool_ghost_heavy",
+    "djent_polymetric",
+    "blast_to_groove",
+    "china_ride_odd",
 ]
 
 
@@ -279,6 +284,81 @@ def _pattern_ghost_ride_metal(bar: int, bar_dur: float, groups: List[float], bpm
     return ev
 
 
+def _pattern_meshuggah_4over3(bar: int, bar_dur: float, groups: List[float], bpm: float) -> List[Dict]:
+    """4-against-3 polymetric Meshuggah-style chug."""
+    ev: List[Dict] = []
+    for i in range(12):
+        t = (i / 12.0) * bar_dur
+        if i % 4 != 3:
+            _add(ev, t, KICK, 108 + random.randint(-5, 10), 0.007)
+        if i % 3 == 0:
+            _add(ev, t, SNARE, 115, 0.010)
+        if i % 6 == 0:
+            _add(ev, t, CLHAT, 68, 0.004)
+    return ev
+
+
+def _pattern_tool_ghost_heavy(bar: int, bar_dur: float, groups: List[float], bpm: float) -> List[Dict]:
+    """Tool-like with dense ghost notes and odd accents."""
+    ev: List[Dict] = []
+    for i, gs in enumerate(groups):
+        _add(ev, gs, KICK, 102, 0.010)
+        _add(ev, gs + bar_dur * 0.07, SNARE, 90, 0.012)
+        for g_off in (0.03, 0.11, 0.18, 0.25):
+            if random.random() > 0.4:
+                _add(ev, gs + bar_dur * g_off, SNARE, 32 + random.randint(0, 25), 0.004)
+        _add(ev, gs, RIDE, 74, 0.018)
+    return ev
+
+
+def _pattern_djent_polymetric(bar: int, bar_dur: float, groups: List[float], bpm: float) -> List[Dict]:
+    """Dense djent with polymetric kick overlays."""
+    ev: List[Dict] = []
+    subdiv = bar_dur / 8.0
+    for i in range(8):
+        t = i * subdiv
+        _add(ev, t, KICK, 112, 0.006)
+        if random.random() > 0.45:
+            _add(ev, t + subdiv * 0.33, KICK, 92, 0.006)
+        if i % 2 == 1:
+            _add(ev, t, SNARE, 116, 0.009)
+        if i % 4 == 0:
+            _add(ev, t, OPENHAT, 85, 0.005)
+    return ev
+
+
+def _pattern_blast_to_groove(bar: int, bar_dur: float, groups: List[float], bpm: float) -> List[Dict]:
+    """Blast into half-time groove transition feel."""
+    ev: List[Dict] = []
+    mid = bar_dur * 0.5
+    # Blast first half
+    for i in range(8):
+        t = i * (mid / 8.0)
+        _add(ev, t, KICK if i % 2 == 0 else SNARE, 106, 0.005)
+    # Groove second half
+    for i, gs in enumerate(groups):
+        if gs > mid * 0.9:
+            _add(ev, gs, KICK, 100, 0.011)
+            _add(ev, gs + 0.04, SNARE, 98, 0.013)
+            _add(ev, gs, CLHAT, 70, 0.004)
+    return ev
+
+
+def _pattern_china_ride_odd(bar: int, bar_dur: float, groups: List[float], bpm: float) -> List[Dict]:
+    """China/ride heavy odd-time with sparse kicks."""
+    ev: List[Dict] = []
+    for i, gs in enumerate(groups):
+        _add(ev, gs, RIDE if i % 2 else CHINA, 88, 0.028)
+        if i == 0:
+            _add(ev, gs, BELL, 102, 0.016)
+            _add(ev, gs, KICK, 108, 0.010)
+        if i % 2 == 1 and random.random() > 0.3:
+            _add(ev, gs, SNARE, 100, 0.012)
+        if random.random() > 0.7:
+            _add(ev, gs + bar_dur * 0.06, CRASH, 90, 0.32)
+    return ev
+
+
 PATTERN_FUNCS = {
     "meshuggah_poly": _pattern_meshuggah,
     "tool_odd_backbeat": _pattern_tool,
@@ -295,6 +375,11 @@ PATTERN_FUNCS = {
     "poly_3_over_4": _pattern_poly_3_over_4,
     "odd_fill_cascade": _pattern_odd_fill_cascade,
     "ghost_ride_metal": _pattern_ghost_ride_metal,
+    "meshuggah_4over3": _pattern_meshuggah_4over3,
+    "tool_ghost_heavy": _pattern_tool_ghost_heavy,
+    "djent_polymetric": _pattern_djent_polymetric,
+    "blast_to_groove": _pattern_blast_to_groove,
+    "china_ride_odd": _pattern_china_ride_odd,
 }
 
 
@@ -331,7 +416,9 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
             bar_ev = bar_func(b, bar_dur, group_times, bpm)
             # Offset to absolute time + light humanization
             for e in bar_ev:
-                e["time"] += b * bar_dur + random.uniform(-0.002, 0.002)
+                e["time"] += b * bar_dur + random.uniform(-0.0035, 0.0035)
+                # Slight velocity humanization
+                e["velocity"] = int(np.clip(e["velocity"] + random.randint(-4, 5), 1, 127))
                 # Density thinning
                 if random.random() > density_mod:
                     continue
