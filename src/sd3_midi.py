@@ -25,22 +25,22 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
             base_dur = max(base_dur, 0.38)
         elif note in (51, 53):  # ride / bell
             base_dur = max(base_dur, 0.16)
-        elif note in (42, 44, 46):  # hats — ultra-short for crisp SD3 response
-            base_dur = min(base_dur, 0.0012)
+        elif note in (42, 44, 46):  # hats — reliable length for SD3 trigger
+            base_dur = min(base_dur, 0.0045)
         elif note in (36, 35, 38, 40, 37):  # kicks / snares — controlled for punch
-            base_dur = max(0.0025, min(base_dur, 0.0065))
+            base_dur = max(0.004, min(base_dur, 0.012))
         elif note in (48, 47, 45, 43, 41):  # toms
             base_dur = max(0.010, min(base_dur, 0.034))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
-        # Velocity curve: stronger metal punch with accent boost and mild compression
+        # Velocity curve: natural metal punch with accent boost and mild compression
         raw_vel = max(1, min(127, int(e.get("velocity", 100))))
-        vel = int(raw_vel ** 0.48) if raw_vel > 10 else raw_vel
-        # Stronger accent boost for metal dynamics
+        vel = int(raw_vel ** 0.72) if raw_vel > 8 else raw_vel
+        # Accent boost for metal dynamics
         if raw_vel > 120:
-            vel = min(127, vel + 28)
+            vel = min(127, vel + 18)
         elif raw_vel > 108:
-            vel = min(127, vel + 20)
+            vel = min(127, vel + 14)
         elif raw_vel > 85:
             vel = min(127, vel + 8)
         # Extra punch on kicks/snares common in SD3 metal kits
