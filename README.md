@@ -22,7 +22,7 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
 ## Refinements (latest)
-- Tighter prog onset detection and metal-range tempo bias
-- Milder, more authentic SD3 velocity curve and reliable hat/kick durations
-- Expanded take themes (Opeth-style, Periphery djent, Gojira odd, Tool half-time, dense poly)
-- Higher style randomization for more diverse five-take sets
+- Implemented full drum_generator with 12+ prog/metal styles (Meshuggah poly, Tool odd backbeat, Periphery djent, Gojira, Opeth, half-time ghosts, blasts, dense poly, fills, etc.) and high intra-take variation
+- Further refined beat tracker: onset threshold 0.08, stronger odd-meter scoring for reliable prog time-signature detection
+- SD3 MIDI authenticity maintained (velocity curve, articulation-aware durations, proper note-on/off, time-sig meta)
+- Five distinct variation takes with diverse themes and dynamics
