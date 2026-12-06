@@ -106,14 +106,14 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     flux_hp = np.maximum(0, np.diff(energy_hp, prepend=energy_hp[0]))
     flux_mid = np.maximum(0, np.diff(energy_mid, prepend=energy_mid[0]))
     flux_lp = np.maximum(0, np.diff(energy_lp, prepend=energy_lp[0]))
-    flux = 0.88 * flux_hp + 0.09 * flux_mid + 0.03 * flux_lp
+    flux = 0.91 * flux_hp + 0.07 * flux_mid + 0.02 * flux_lp
     # Adaptive median threshold (tighter for transient prog riffs)
     win = max(3, int(0.040 * sr / hop))
     med = np.array([
         np.median(flux[max(0, i - win):i + win + 1])
         for i in range(len(flux))
     ])
-    strength = np.maximum(0, flux - 1.35 * med)
+    strength = np.maximum(0, flux - 1.25 * med)
     # Light smoothing
     kernel = np.ones(3) / 3.0
     strength = np.convolve(strength, kernel, mode="same")
@@ -153,7 +153,7 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 55, max_bpm: float = 24
             weight = 3.0 if mult == 1.0 else (1.8 if mult in (0.5, 2.0) else 0.45)
             scores[i] += np.sum(close) * weight
     # Stronger metal-range preference (120-165 for prog/metal)
-    weights = np.exp(-0.5 * ((bpm_candidates - 148) / 22) ** 2)
+    weights = np.exp(-0.5 * ((bpm_candidates - 145) / 20) ** 2)
     scores *= (0.28 + 0.72 * weights)
     best_idx = np.argmax(scores)
     best = bpm_candidates[best_idx]
@@ -178,7 +178,7 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 55, max_bpm: float = 24
 
 
 def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: List[int],
-                 phase_steps: int = 200) -> Tuple[float, float]:
+                 phase_steps: int = 260) -> Tuple[float, float]:
     """Score meter+phase by weighted accent alignment on group starts.
 
     Two-stage phase search (coarse then fine around top). Heavy downbeat weight,
@@ -213,9 +213,9 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: 
             dists = np.minimum(dists, 1.0 - dists)
             min_dist = np.min(dists)
             is_down = (len(group_starts) > 0 and np.argmin(dists) == 0)
-            weight = 5.2 if is_down else 1.55
-            if min_dist < 0.015:  # tighter window for prog precision
-                score += weight * (1.0 - min_dist / 0.015)
+            weight = 5.8 if is_down else 1.48
+            if min_dist < 0.013:  # tighter window for prog precision
+                score += weight * (1.0 - min_dist / 0.013)
                 aligned += 1
                 if is_down:
                     downbeat_hits += 1
