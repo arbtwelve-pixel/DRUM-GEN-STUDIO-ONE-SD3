@@ -185,6 +185,26 @@ def _generate_kick_pattern(groupings: List[int], style: str, bar_units: int) -> 
             for i in range(0, g, 1):
                 if random.random() < 0.72:
                     positions.append(pos + i)
+        elif style == "tool_odd":
+            positions.append(pos)
+            if g >= 3 and random.random() < 0.65:
+                positions.append(pos + g // 2)
+            if g >= 5:
+                positions.append(pos + 1)
+        elif style == "blast_gallop":
+            positions.extend([pos, pos + 1] if g >= 2 else [pos])
+            if random.random() < 0.45:
+                positions.append(pos + max(0, g - 1))
+        elif style == "meshuggah_poly":
+            for i in range(g):
+                if (i % 4 != 2 or random.random() < 0.6):
+                    positions.append(pos + i)
+        elif style == "odd_poly":
+            positions.append(pos)
+            if g >= 3:
+                positions.append(pos + 1)
+                if random.random() < 0.55:
+                    positions.append(pos + g - 1)
         else:
             positions.append(pos)
         pos += g
@@ -261,6 +281,16 @@ def _generate_snare_pattern(groupings: List[int], style: str, bar_units: int) ->
             if g >= 3 and random.random() < 0.5:
                 positions.append(pos + g // 2)
                 positions.append(pos + g - 1)
+        elif style == "tool_rim":
+            if idx % 2 == 1 or random.random() < 0.35:
+                positions.append(pos)
+            if g >= 3 and random.random() < 0.4:
+                positions.append(pos + g // 2)
+        elif style == "blast_snare":
+            if random.random() < 0.6:
+                positions.append(pos)
+                if g >= 2:
+                    positions.append(pos + 1)
         else:
             if idx % 2 == 1:
                 positions.append(pos)
@@ -439,13 +469,14 @@ def generate_variations(
         "chug_gallop", "half_time", "triplet_gallop", "prog_chug", "odd_poly",
         "group_gallop", "djent_odd", "poly_group", "accent_sparse", "odd_chug",
         "double_poly", "half_gallop", "linear_kick", "china_kick", "sparse_double",
-        "meshuggah", "ghost_gallop", "poly_blast",
+        "meshuggah", "ghost_gallop", "poly_blast", "tool_odd", "blast_gallop",
+        "meshuggah_poly", "odd_poly",
     ]
     snare_styles = [
         "backbeat", "syncopated", "prog_odd", "rim", "sparse", "ghost_sync",
         "offbeat", "odd_backbeat", "flam_backbeat", "linear", "prog_rim", "odd_sync",
         "rim_ghost", "ghost_only", "double_snare", "off_prog", "sparse_rim",
-        "accent_off", "poly_snare", "tom_snare", "china_snare",
+        "accent_off", "poly_snare", "tom_snare", "china_snare", "tool_rim", "blast_snare",
     ]
     hat_styles = [
         "closed", "ride", "china", "open", "sparse", "bell", "half_open",
@@ -478,14 +509,18 @@ def generate_variations(
         {"kick": "ghost_gallop", "snare": "flam_backbeat", "hat": "half_open", "blast": False, "double": 0.28, "name": "ghost"},
         {"kick": "poly_blast", "snare": "poly_snare", "hat": "sparse_china", "blast": True, "double": 0.50, "name": "polyblast"},
         {"kick": "prog_chug", "snare": "odd_sync", "hat": "washes", "blast": False, "double": 0.22, "name": "chug"},
+        {"kick": "meshuggah_poly", "snare": "tool_rim", "hat": "bell_crash", "blast": True, "double": 0.58, "name": "meshuggah_poly"},
+        {"kick": "tool_odd", "snare": "prog_rim", "hat": "ride_bell_sparse", "blast": False, "double": 0.25, "name": "tool"},
+        {"kick": "blast_gallop", "snare": "blast_snare", "hat": "open_sparse", "blast": True, "double": 0.52, "name": "blast_gallop"},
+        {"kick": "odd_poly", "snare": "accent_off", "hat": "quarter_ride", "blast": False, "double": 0.35, "name": "odd_poly"},
     ]
     for take_idx in range(n):
         events: List[Dict] = []
         # Themed base + controlled random variation for diversity (less override so themes stay distinct)
         theme = themes[take_idx % len(themes)]
-        kick_style = theme["kick"] if random.random() < 0.82 else random.choice(kick_styles)
-        snare_style = theme["snare"] if random.random() < 0.82 else random.choice(snare_styles)
-        hat_style = theme["hat"] if random.random() < 0.78 else random.choice(hat_styles)
+        kick_style = theme["kick"] if random.random() < 0.88 else random.choice(kick_styles)
+        snare_style = theme["snare"] if random.random() < 0.85 else random.choice(snare_styles)
+        hat_style = theme["hat"] if random.random() < 0.80 else random.choice(hat_styles)
         density = random.choice(densities)
         use_blast = theme["blast"] or random.random() < 0.22
         use_double = random.random() < theme["double"]

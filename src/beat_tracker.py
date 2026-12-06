@@ -106,14 +106,14 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray,
     flux_hp = np.maximum(0, np.diff(energy_hp, prepend=energy_hp[0]))
     flux_mid = np.maximum(0, np.diff(energy_mid, prepend=energy_mid[0]))
     flux_lp = np.maximum(0, np.diff(energy_lp, prepend=energy_lp[0]))
-    flux = 0.91 * flux_hp + 0.07 * flux_mid + 0.02 * flux_lp
+    flux = 0.93 * flux_hp + 0.055 * flux_mid + 0.015 * flux_lp
     # Adaptive median threshold (tighter for transient prog riffs)
-    win = max(3, int(0.040 * sr / hop))
+    win = max(3, int(0.038 * sr / hop))
     med = np.array([
         np.median(flux[max(0, i - win):i + win + 1])
         for i in range(len(flux))
     ])
-    strength = np.maximum(0, flux - 1.25 * med)
+    strength = np.maximum(0, flux - 1.18 * med)
     # Light smoothing
     kernel = np.ones(3) / 3.0
     strength = np.convolve(strength, kernel, mode="same")
@@ -140,21 +140,21 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 55, max_bpm: float = 24
     if len(onsets) < 4:
         return 140.0
     iois = np.diff(onsets)
-    iois = iois[(iois > 0.028) & (iois < 2.6)]
+    iois = iois[(iois > 0.025) & (iois < 2.4)]
     if len(iois) < 3:
         return 140.0
-    bpm_candidates = np.linspace(min_bpm, max_bpm, 320)
+    bpm_candidates = np.linspace(min_bpm, max_bpm, 360)
     scores = np.zeros_like(bpm_candidates)
     for i, bpm in enumerate(bpm_candidates):
         period = 60.0 / bpm
         for mult in (0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 0.25):
             target = period * mult
-            close = np.abs(iois - target) < 0.012
-            weight = 3.0 if mult == 1.0 else (1.8 if mult in (0.5, 2.0) else 0.45)
+            close = np.abs(iois - target) < 0.011
+            weight = 3.2 if mult == 1.0 else (1.9 if mult in (0.5, 2.0) else 0.40)
             scores[i] += np.sum(close) * weight
-    # Stronger metal-range preference (120-165 for prog/metal)
-    weights = np.exp(-0.5 * ((bpm_candidates - 145) / 20) ** 2)
-    scores *= (0.28 + 0.72 * weights)
+    # Stronger metal-range preference (center ~148 for prog/metal)
+    weights = np.exp(-0.5 * ((bpm_candidates - 148) / 18) ** 2)
+    scores *= (0.25 + 0.75 * weights)
     best_idx = np.argmax(scores)
     best = bpm_candidates[best_idx]
     # Parabolic refinement
@@ -169,16 +169,16 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 55, max_bpm: float = 24
     # Octave correction preferring metal range density
     for factor in (0.5, 2.0):
         alt = best * factor
-        if min_bpm <= alt <= max_bpm and abs(alt - 142) < abs(best - 142):
+        if min_bpm <= alt <= max_bpm and abs(alt - 145) < abs(best - 145):
             period = 60.0 / alt
-            close = np.sum(np.abs(iois - period) < 0.014)
-            if close > np.sum(np.abs(iois - 60.0 / best) < 0.014) * 0.82:
+            close = np.sum(np.abs(iois - period) < 0.012)
+            if close > np.sum(np.abs(iois - 60.0 / best) < 0.012) * 0.80:
                 best = alt
     return float(np.clip(best, min_bpm, max_bpm))
 
 
 def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: List[int],
-                 phase_steps: int = 260) -> Tuple[float, float]:
+                 phase_steps: int = 320) -> Tuple[float, float]:
     """Score meter+phase by weighted accent alignment on group starts.
 
     Two-stage phase search (coarse then fine around top). Heavy downbeat weight,
@@ -213,34 +213,34 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: 
             dists = np.minimum(dists, 1.0 - dists)
             min_dist = np.min(dists)
             is_down = (len(group_starts) > 0 and np.argmin(dists) == 0)
-            weight = 5.8 if is_down else 1.48
-            if min_dist < 0.013:  # tighter window for prog precision
-                score += weight * (1.0 - min_dist / 0.013)
+            weight = 6.2 if is_down else 1.55
+            if min_dist < 0.011:  # tighter window for prog precision
+                score += weight * (1.0 - min_dist / 0.011)
                 aligned += 1
                 if is_down:
                     downbeat_hits += 1
             else:
-                score -= 0.10 * min_dist
+                score -= 0.08 * min_dist
         coverage = aligned / max(1, n_onsets)
         down_cov = downbeat_hits / max(1.0, expected_bars)
-        score += 4.0 * coverage + 3.6 * down_cov
+        score += 4.2 * coverage + 3.8 * down_cov
         expected_accents = expected_bars * len(groupings)
         dens = n_onsets / max(1.0, expected_accents)
-        dens_bonus = 1.0 - abs(dens - 0.45)
-        score += 1.25 * dens_bonus
-        if 0.38 < bar_dur < 4.2:
-            score += 0.70
-        if num in (5, 7, 9, 11, 13, 15, 17, 19, 21, 23) and den in (8, 4, 16):
-            score += 0.75
+        dens_bonus = 1.0 - abs(dens - 0.42)
+        score += 1.35 * dens_bonus
+        if 0.35 < bar_dur < 4.5:
+            score += 0.80
+        if num in (5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27) and den in (8, 4, 16):
+            score += 0.85
         # Prefer common prog groupings length
-        if 2 <= len(groupings) <= 5:
-            score += 0.35
+        if 2 <= len(groupings) <= 6:
+            score += 0.40
         return score
 
     # Coarse search
     best_score = -1e9
     best_phase = 0.0
-    coarse_steps = max(40, phase_steps // 5)
+    coarse_steps = max(48, phase_steps // 5)
     for step in range(coarse_steps):
         phase = (step / coarse_steps) * bar_dur
         sc = _eval_phase(phase)
@@ -248,7 +248,7 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groupings: 
             best_score = sc
             best_phase = phase
     # Fine search around best
-    fine_range = bar_dur / coarse_steps * 1.5
+    fine_range = bar_dur / coarse_steps * 1.6
     for step in range(phase_steps):
         phase = best_phase - fine_range / 2 + (step / phase_steps) * fine_range
         phase = phase % bar_dur
@@ -301,6 +301,7 @@ def analyze(path: str) -> Dict:
         (17, 16), (19, 8), (21, 16), (23, 16), (25, 16), (27, 16), (17, 8),
         (8, 8), (16, 16), (5, 16), (9, 16), (11, 16), (3, 4), (6, 4),
         (21, 8), (19, 16), (23, 8), (25, 8), (27, 8), (13, 4), (15, 4),
+        (29, 16), (31, 16), (11, 4), (9, 4), (18, 8),
     ]
 
     scores = []

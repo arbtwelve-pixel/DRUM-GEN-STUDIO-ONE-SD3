@@ -22,33 +22,33 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
         note = int(e["note"]) & 0x7F
         # Articulation-aware durations for better SD3 response (tighter, more authentic metal)
         if note in (49, 57, 52, 55):  # crashes / china / splash
-            base_dur = max(base_dur, 0.42)
+            base_dur = max(base_dur, 0.38)
         elif note in (51, 53):  # ride / bell
-            base_dur = max(base_dur, 0.18)
+            base_dur = max(base_dur, 0.16)
         elif note in (42, 44, 46):  # hats — ultra-short for crisp SD3 response
-            base_dur = min(base_dur, 0.0020)
+            base_dur = min(base_dur, 0.0018)
         elif note in (36, 35, 38, 40, 37):  # kicks / snares — controlled for punch
-            base_dur = max(0.0038, min(base_dur, 0.0095))
+            base_dur = max(0.0035, min(base_dur, 0.0085))
         elif note in (48, 47, 45, 43, 41):  # toms
-            base_dur = max(0.012, min(base_dur, 0.038))
+            base_dur = max(0.010, min(base_dur, 0.034))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
         # Velocity curve: stronger metal punch with accent boost and mild compression
         raw_vel = max(1, min(127, int(e.get("velocity", 100))))
-        vel = int(raw_vel ** 0.58) if raw_vel > 10 else raw_vel
+        vel = int(raw_vel ** 0.55) if raw_vel > 10 else raw_vel
         # Stronger accent boost for metal dynamics
         if raw_vel > 118:
-            vel = min(127, vel + 20)
+            vel = min(127, vel + 22)
         elif raw_vel > 105:
-            vel = min(127, vel + 13)
+            vel = min(127, vel + 15)
         elif raw_vel > 85:
-            vel = min(127, vel + 6)
+            vel = min(127, vel + 7)
         # Extra punch on kicks/snares common in SD3 metal kits
         if note in (36, 35, 38, 40) and raw_vel > 90:
-            vel = min(127, vel + 8)
+            vel = min(127, vel + 9)
         # Slight boost for cymbals to cut through
         if note in (49, 57, 52, 51, 53, 55) and raw_vel > 100:
-            vel = min(127, vel + 5)
+            vel = min(127, vel + 6)
         vel = max(1, min(127, vel))
         timed.append((tick_on, 0, note, vel))
         timed.append((tick_off, 1, note, 0))
