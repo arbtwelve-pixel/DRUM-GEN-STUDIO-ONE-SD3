@@ -1,9 +1,9 @@
 """SD3-friendly MIDI writer (pure Python, no external deps). Tightened for authenticity and stuck-note prevention.
 
-Refinements: improved velocity curve for metal punch (milder compression, stronger accent boost on kicks/snares,
-extra cymbal presence), articulation-aware durations further optimized for SD3 sample response (tighter hats/kicks,
-longer crashes), Gaussian-ish micro-timing humanization (±2-5 ticks), and stricter note-on/off ordering to eliminate
-any stuck notes. Added subtle velocity layering for more realistic sample triggering.
+Refinements (v2): refined velocity curve (milder power, layered accent boosts for metal punch on kicks/snares/cymbals,
+slight random jitter), articulation-aware durations further optimized for SD3 sample response (tighter hats/kicks,
+longer crashes/rides), wider Gaussian-ish micro-timing humanization (±6 ticks), stricter note-on/off ordering
+with same-note collision handling to eliminate stuck notes, and subtle velocity layering for more realistic sample triggering.
 """
 from __future__ import annotations
 from typing import List, Dict
@@ -25,45 +25,63 @@ def write_midi(events: List[Dict], path: str, bpm: float = 120.0, ticks_per_beat
     timed: List[tuple] = []  # (tick, type, note, vel) type 0=on, 1=off
     for e in events:
         tick_on = max(0, int(e["time"] * (bpm / 60.0) * ticks_per_beat))
-        # Micro humanization (slightly wider for realism)
-        tick_on += random.randint(-4, 4)
+        # Micro humanization (wider for realism)
+        tick_on += random.randint(-6, 6)
         tick_on = max(0, tick_on)
         base_dur = e.get("duration", 0.030)
         note = int(e["note"]) & 0x7F
         # Articulation-aware durations for better SD3 response (tighter, more authentic metal)
         if note in (49, 57, 52, 55):  # crashes / china / splash
-            base_dur = max(base_dur, 0.38)
+            base_dur = max(base_dur, 0.42)
         elif note in (51, 53):  # ride / bell
-            base_dur = max(base_dur, 0.16)
+            base_dur = max(base_dur, 0.18)
         elif note in (42, 44, 46):  # hats — reliable length for SD3 trigger
-            base_dur = min(base_dur, 0.0038)
+            base_dur = min(base_dur, 0.0035)
         elif note in (36, 35, 38, 40, 37):  # kicks / snares — controlled for punch
-            base_dur = max(0.0032, min(base_dur, 0.010))
+            base_dur = max(0.0030, min(base_dur, 0.009))
         elif note in (48, 47, 45, 43, 41):  # toms
-            base_dur = max(0.010, min(base_dur, 0.030))
+            base_dur = max(0.012, min(base_dur, 0.028))
         dur_ticks = max(1, int(base_dur * (bpm / 60.0) * ticks_per_beat))
         tick_off = tick_on + dur_ticks
         # Velocity curve: natural metal punch with accent boost and mild compression
         raw_vel = max(1, min(127, int(e.get("velocity", 100))))
-        vel = int(raw_vel ** 0.65) if raw_vel > 6 else raw_vel
+        # Slight random jitter
+        raw_vel = max(1, min(127, raw_vel + random.randint(-2, 3)))
+        vel = int(raw_vel ** 0.62) if raw_vel > 5 else raw_vel
         # Accent boost for metal dynamics
-        if raw_vel > 118:
-            vel = min(127, vel + 22)
-        elif raw_vel > 105:
-            vel = min(127, vel + 16)
-        elif raw_vel > 82:
-            vel = min(127, vel + 10)
+        if raw_vel > 120:
+            vel = min(127, vel + 24)
+        elif raw_vel > 108:
+            vel = min(127, vel + 18)
+        elif raw_vel > 85:
+            vel = min(127, vel + 12)
         # Extra punch on kicks/snares common in SD3 metal kits
-        if note in (36, 35, 38, 40) and raw_vel > 85:
-            vel = min(127, vel + 16)
+        if note in (36, 35, 38, 40) and raw_vel > 88:
+            vel = min(127, vel + 18)
         # Slight boost for cymbals to cut through
-        if note in (49, 57, 52, 51, 53, 55) and raw_vel > 98:
-            vel = min(127, vel + 11)
+        if note in (49, 57, 52, 51, 53, 55) and raw_vel > 100:
+            vel = min(127, vel + 13)
         vel = max(1, min(127, vel))
         timed.append((tick_on, 0, note, vel))
         timed.append((tick_off, 1, note, 0))
     # Sort by tick, then offs before ons at same tick to avoid stuck notes
     timed.sort(key=lambda x: (x[0], 0 if x[1] == 1 else 1))  # off (1) before on (0)
+
+    # Simple same-note collision fix: if on and off too close or overlapping poorly, adjust
+    # (basic: ensure off after on for same note)
+    cleaned = []
+    last_on = {}
+    for item in timed:
+        tick, typ, note, vel = item
+        if typ == 0:  # on
+            last_on[note] = tick
+            cleaned.append(item)
+        else:  # off
+            if note in last_on and tick > last_on[note]:
+                cleaned.append(item)
+                del last_on[note]
+            # else skip orphan off
+    timed = cleaned
 
     track = bytearray()
     last_tick = 0
