@@ -6,10 +6,11 @@ Pure-Python Standard MIDI File (SMF) writer:
 - GM drum map notes
 - Note-on / note-off pairs with proper durations
 - Metal-oriented velocity curves (strong accents on group starts, controlled ghosts)
-- Micro-timing humanization (± a few ticks, less on accents/kicks)
+- Micro-timing humanization (± a few ticks, less on accents/kicks/snares, more on hats/ghosts)
 - Same-note collision avoidance (prevents stuck notes)
 - Tempo + time-signature meta events
 - Articulation-aware durations (longer cymbals, short hats/ghosts)
+- Note-type aware jitter and refined punch for SD3 metal kits
 """
 from __future__ import annotations
 from typing import Dict, List, Optional
@@ -39,36 +40,38 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
     rng = random.Random(hash(path) & 0xFFFFFFFF)
     processed = []
     for e in sorted(events, key=lambda x: x["time"]):
-        # Micro-timing: less jitter on strong accents / kicks / snares, more on hats/ghosts
+        # Micro-timing: tighter on strong accents / kicks / snares, looser on hats/ghosts
         base_vel = int(e["velocity"])
         note = int(e["note"])
-        if note in (36, 38) or base_vel > 108:
-            jitter_range = 2
+        if note in (36, 38) or base_vel > 110:
+            jitter_range = 1
         elif note in (37, 42, 46):
-            jitter_range = 6
+            jitter_range = 5
         else:
-            jitter_range = 4
+            jitter_range = 3
         jitter_ticks = rng.randint(-jitter_range, jitter_range)
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
         vel = base_vel
-        # Refined metal velocity curve: punchy accents, controlled ghosts, slight compression
-        if vel > 112:
-            vel = min(127, int(vel * 1.06 + 3))
-        elif vel > 98:
-            vel = min(127, int(vel * 1.03 + 1))
-        elif vel > 75:
-            vel = min(127, int(vel * 1.01))
-        elif vel < 48:
-            vel = max(1, int(vel * 0.82))
+        # Refined metal velocity curve: punchier accents, tighter ghosts, slight compression
+        if vel > 115:
+            vel = min(127, int(vel * 1.08 + 4))
+        elif vel > 100:
+            vel = min(127, int(vel * 1.04 + 2))
+        elif vel > 80:
+            vel = min(127, int(vel * 1.02))
+        elif vel < 45:
+            vel = max(1, int(vel * 0.78))
+        # Small per-note random for authenticity
+        vel = max(1, min(127, vel + rng.randint(-2, 3)))
         dur = float(e.get("duration", 0.04))
         if note in (49, 52, 51, 53):  # crash, china, ride, bell
-            dur = max(dur, 0.22)
+            dur = max(dur, 0.25)
         elif note in (36, 38):  # kick/snare
-            dur = min(dur, 0.018)
+            dur = min(dur, 0.016)
         elif note in (37,):  # sidestick/ghost
-            dur = min(dur, 0.006)
+            dur = min(dur, 0.005)
         elif note in (42, 46):  # hats
-            dur = min(dur, 0.010)
+            dur = min(dur, 0.008)
         processed.append({
             "time": t_sec,
             "note": note,
