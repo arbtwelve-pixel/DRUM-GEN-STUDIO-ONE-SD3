@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v6 - latest)
-- Beat tracker: lower adaptive threshold (0.025), distance-weighted group-start scoring, expanded candidates (9/4, 11/4, 13/8, 15/8, 39/16 etc.), stronger odd/prog bias, more groupings
-- Drum generator: 32 styles (added tool_5_4_back, meshuggah_13chug, blast_china, ghost_ride_poly, tom_odd_fill, open_ride_odd, double_ghost), wider velocity scaling, higher ghost/fill boost chance, hat density drops, light per-event timing nudges for diversity
-- SD3 MIDI: tighter micro-timing (less on kicks/snares), refined metal velocity curves, articulation-aware durations (longer cymbals, shorter hats/ghosts), track name meta, same-note collision handling
-- Five distinct variation takes with diverse themes, dynamics, ghost densities, and style shifts
+## Refinements (v7 - latest)
+- Beat tracker: improved tempo estimation (histogram bins, half-tempo avoidance for metal chugs), higher phase resolution (36), tighter window, stronger odd/prog bias especially extreme /16 and /8
+- Drum generator: expanded variation diversity with density modulation, higher ghost/fill boost chance, wider velocity scaling, more frequent style randomization, light secondary-hit culling
+- SD3 MIDI: tighter micro-timing (note-type aware jitter: less on kick/snare/accents, more on hats/ghosts), refined metal velocity curves, longer cymbal durations, shorter hats/ghosts
+- Five distinct variation takes with diverse themes, dynamics, ghost densities, density variation, and style shifts
