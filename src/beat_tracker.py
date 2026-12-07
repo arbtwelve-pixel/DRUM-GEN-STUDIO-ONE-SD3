@@ -91,12 +91,13 @@ def _estimate_tempo(onsets: np.ndarray, min_bpm: float = 55.0, max_bpm: float = 
     density = len(onsets) / max(0.1, onsets[-1] - onsets[0])
     double_cand = candidate * 2.0
     half_cand = candidate / 2.0
-    if 80 <= double_cand <= 200 and density > 2.2 and abs(double_cand - median_bpm * 1.5) < abs(candidate - median_bpm):
+    if 90 <= double_cand <= 210 and density > 2.0:
         # Prefer higher tempo when onsets are dense (typical prog/metal chugs)
-        if hist[min(len(hist) - 1, int((double_cand - min_bpm) / ((max_bpm - min_bpm) / 60)))] > 1 or density > 3.0:
+        double_bin = min(len(hist) - 1, int((double_cand - min_bpm) / ((max_bpm - min_bpm) / 60)))
+        if hist[double_bin] > 1 or density > 2.8 or abs(double_cand - median_bpm) < abs(candidate - median_bpm) * 0.8:
             candidate = double_cand
-    if half_cand < 70 and candidate > 100:
-        candidate = candidate  # keep
+    if half_cand < 75 and candidate > 110 and density > 1.5:
+        candidate = candidate  # explicitly keep higher
     return float(np.clip(candidate, min_bpm, max_bpm))
 
 
@@ -177,8 +178,8 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: Lis
         group_offsets.append(pos)
         pos += g * unit
     best = 0.0
-    window = unit * 0.38
-    phases = np.linspace(0, bar_dur, 36, endpoint=False)
+    window = unit * 0.32
+    phases = np.linspace(0, bar_dur, 48, endpoint=False)
     for phase_shift in phases:
         weighted_hits = 0.0
         for o in onsets:
@@ -186,16 +187,16 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: Lis
             min_dist = min(abs(rel - go) for go in group_offsets)
             min_dist = min(min_dist, abs((rel + bar_dur) - group_offsets[0]))
             if min_dist < window:
-                weighted_hits += 1.0 - (min_dist / window) * 0.35
+                weighted_hits += 1.0 - (min_dist / window) * 0.40
         score = weighted_hits / max(1, len(onsets))
         # Stronger odd-meter and prog bias, especially extreme /16 and /8
-        odd_bias = 1.32 if num % 2 == 1 else 1.0
+        odd_bias = 1.38 if num % 2 == 1 else 1.0
         if den == 16 and num > 12:
-            odd_bias *= 1.15
+            odd_bias *= 1.22
         if den == 8 and num in (5, 7, 9, 11, 13, 15):
-            odd_bias *= 1.10
+            odd_bias *= 1.14
         if den == 4 and num in (5, 7, 9, 11):
-            odd_bias *= 1.07
+            odd_bias *= 1.10
         best = max(best, score * odd_bias)
     return best
 
