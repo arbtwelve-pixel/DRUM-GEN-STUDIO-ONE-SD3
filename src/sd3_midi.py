@@ -43,35 +43,39 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         # Micro-timing: tighter on strong accents / kicks / snares, looser on hats/ghosts
         base_vel = int(e["velocity"])
         note = int(e["note"])
-        if note in (36, 38) or base_vel > 110:
-            jitter_range = 1
+        if note in (36, 38) or base_vel > 112:
+            jitter_range = 0
         elif note in (37, 42, 46):
-            jitter_range = 5
+            jitter_range = 4
         else:
-            jitter_range = 3
+            jitter_range = 2
         jitter_ticks = rng.randint(-jitter_range, jitter_range)
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
         vel = base_vel
         # Refined metal velocity curve: punchier accents, tighter ghosts, slight compression
-        if vel > 115:
+        if note == 36 and vel > 105:  # kick punch
+            vel = min(127, int(vel * 1.10 + 5))
+        elif note == 38 and vel > 100:  # snare crack
+            vel = min(127, int(vel * 1.06 + 3))
+        elif vel > 115:
             vel = min(127, int(vel * 1.08 + 4))
         elif vel > 100:
             vel = min(127, int(vel * 1.04 + 2))
         elif vel > 80:
             vel = min(127, int(vel * 1.02))
-        elif vel < 45:
-            vel = max(1, int(vel * 0.78))
+        elif vel < 42:
+            vel = max(1, int(vel * 0.72))
         # Small per-note random for authenticity
-        vel = max(1, min(127, vel + rng.randint(-2, 3)))
+        vel = max(1, min(127, vel + rng.randint(-1, 2)))
         dur = float(e.get("duration", 0.04))
         if note in (49, 52, 51, 53):  # crash, china, ride, bell
-            dur = max(dur, 0.25)
+            dur = max(dur, 0.28)
         elif note in (36, 38):  # kick/snare
-            dur = min(dur, 0.016)
+            dur = min(dur, 0.014)
         elif note in (37,):  # sidestick/ghost
-            dur = min(dur, 0.005)
+            dur = min(dur, 0.004)
         elif note in (42, 46):  # hats
-            dur = min(dur, 0.008)
+            dur = min(dur, 0.006)
         processed.append({
             "time": t_sec,
             "note": note,
