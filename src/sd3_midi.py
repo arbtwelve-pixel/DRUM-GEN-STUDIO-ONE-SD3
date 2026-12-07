@@ -6,9 +6,10 @@ Pure-Python Standard MIDI File (SMF) writer:
 - GM drum map notes
 - Note-on / note-off pairs with proper durations
 - Metal-oriented velocity curves (strong accents on group starts, controlled ghosts)
-- Micro-timing humanization (± a few ticks, less on accents)
+- Micro-timing humanization (± a few ticks, less on accents/kicks)
 - Same-note collision avoidance (prevents stuck notes)
 - Tempo + time-signature meta events
+- Articulation-aware durations (longer cymbals, short hats/ghosts)
 """
 from __future__ import annotations
 from typing import Dict, List, Optional
@@ -38,27 +39,31 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
     rng = random.Random(hash(path) & 0xFFFFFFFF)
     processed = []
     for e in sorted(events, key=lambda x: x["time"]):
-        # Micro-timing: less jitter on strong accents
+        # Micro-timing: less jitter on strong accents / kicks
         base_vel = int(e["velocity"])
-        jitter_range = 5 if base_vel > 100 else 9
+        note = int(e["note"])
+        jitter_range = 3 if (base_vel > 105 or note in (36, 38)) else 8
         jitter_ticks = rng.randint(-jitter_range, jitter_range)
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
         vel = base_vel
         # Metal velocity curve: accent boost, ghost compression
-        if vel > 105:
-            vel = min(127, int(vel * 1.06 + 3))
-        elif vel > 85:
-            vel = min(127, int(vel * 1.02))
-        elif vel < 55:
-            vel = max(1, int(vel * 0.88))
+        if vel > 110:
+            vel = min(127, int(vel * 1.08 + 4))
+        elif vel > 95:
+            vel = min(127, int(vel * 1.04 + 1))
+        elif vel > 80:
+            vel = min(127, int(vel * 1.01))
+        elif vel < 50:
+            vel = max(1, int(vel * 0.85))
         dur = float(e.get("duration", 0.04))
-        note = int(e["note"])
         if note in (49, 52, 51, 53):  # crash, china, ride, bell
-            dur = max(dur, 0.15)
+            dur = max(dur, 0.18)
         elif note in (36, 38):  # kick/snare
-            dur = min(dur, 0.022)
+            dur = min(dur, 0.020)
         elif note in (37,):  # sidestick/ghost
-            dur = min(dur, 0.008)
+            dur = min(dur, 0.007)
+        elif note in (42, 46):  # hats
+            dur = min(dur, 0.012)
         processed.append({
             "time": t_sec,
             "note": note,
@@ -85,6 +90,9 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
     tick_events.sort(key=lambda x: (x[0], x[1]))
 
     track = bytearray()
+    # Track name
+    name = b"SD3 Drum Track"
+    track += _varlen(0) + b"\xFF\x03" + _varlen(len(name)) + name
     # Tempo meta
     track += _varlen(0) + b"\xFF\x51\x03" + struct.pack(">I", _tempo_us(bpm))[1:]
     # Time signature meta if provided
