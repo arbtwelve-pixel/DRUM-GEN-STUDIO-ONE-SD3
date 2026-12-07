@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v12 - latest)
-- Beat tracker: refined multi-band energy novelty (better low/mid/high split with longer smooth and residual), adaptive threshold base 0.012, tighter phase window (0.22), higher phase resolution (96), stronger IOI consistency bonus (0.22 weight, tighter match), stronger odd/prog bias for extreme meters
-- Drum generator: expanded to ~90 styles (added meshuggah_polymetric_heavy, tool_ghost_heavy_odd, djent_chug_odd, blast_half_time, periphery_ride_poly, cascade_ghost, open_hat_poly, double_bass_china, math_rock_fill, polymetric_overlay, tool_backbeat_ride, meshuggah_open_poly, ghost_tom_cascade, china_ride_blast and more); higher diversity via wider velocity scale, stronger bar-wise density modulation, additional ride/china boosts, higher cull rates
-- SD3 MIDI: punchier kick/snare velocity curves (higher multipliers + offsets), tighter ghost reduction, longer cymbal sustain, shorter kick/snare/ghost durations, increased jitter on hats/ghosts, note-aware velocity noise, better overall authenticity for metal kits
+## Refinements (v13 - latest)
+- Beat tracker: tighter phase window (0.18) and higher phase resolution (128), stronger IOI consistency bonus (0.28 weight), increased odd/prog bias for extreme meters
+- Drum generator: fully implemented from placeholder — group-locked accents, Meshuggah/Tool/djent/blast/double-bass/math-rock/cascade/open-hat styles, bar-wise density and ghost modulation, 5 themed high-diversity takes, polymetric overlays, fills
+- SD3 MIDI: punchier kick/snare velocity curves (higher multipliers + offsets), tighter ghost/hat durations, longer cymbal sustain, reduced jitter on accents for tighter metal feel
 - Five distinct variation takes with diverse themes, dynamics, ghost densities, density variation, and style shifts

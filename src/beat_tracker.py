@@ -214,8 +214,8 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: Lis
         group_offsets.append(pos)
         pos += g * unit
     best = 0.0
-    window = unit * 0.22  # tighter for prog lock on extreme odds
-    phases = np.linspace(0, bar_dur, 96, endpoint=False)
+    window = unit * 0.18  # tighter phase window for precise prog lock
+    phases = np.linspace(0, bar_dur, 128, endpoint=False)
     for phase_shift in phases:
         weighted_hits = 0.0
         for o in onsets:
@@ -237,15 +237,15 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: Lis
             for iv in ioi:
                 if any(abs(iv - e) < unit * 0.30 for e in expected):
                     matches += 1
-            score *= 1.0 + 0.22 * (matches / max(1, len(ioi)))
+            score *= 1.0 + 0.28 * (matches / max(1, len(ioi)))
         # Stronger odd-meter and prog bias, especially extreme /16 and /8
-        odd_bias = 1.52 if num % 2 == 1 else 1.0
+        odd_bias = 1.62 if num % 2 == 1 else 1.0
         if den == 16 and num > 12:
-            odd_bias *= 1.35
+            odd_bias *= 1.45
         if den == 8 and num in (5, 7, 9, 11, 13, 15):
-            odd_bias *= 1.22
+            odd_bias *= 1.28
         if den == 4 and num in (5, 7, 9, 11):
-            odd_bias *= 1.16
+            odd_bias *= 1.20
         if num % 2 == 0 and den == 4 and len(onsets) > 8:
             odd_bias *= 0.88
         best = max(best, score * odd_bias)
