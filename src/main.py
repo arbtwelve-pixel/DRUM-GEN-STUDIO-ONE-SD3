@@ -34,17 +34,17 @@ def main():
     meter = analysis["meter"]
     if args.meter:
         try:
-            num, den = args.meter.split("/")
-            meter["numerator"] = int(num)
-            meter["denominator"] = int(den)
+            num_s, den_s = args.meter.split("/")
+            num, den = int(num_s), int(den_s)
+            meter["numerator"] = num
+            meter["denominator"] = den
             from .beat_tracker import _suggest_groupings
-            groups = _suggest_groupings(int(num), int(den))
-            if groups and isinstance(groups[0], list):
-                meter["groupings"] = groups[0]
-            elif groups:
-                meter["groupings"] = groups
+            groups_list = _suggest_groupings(num, den)
+            if groups_list and isinstance(groups_list[0], list):
+                meter["groupings"] = groups_list[0]
             else:
-                meter["groupings"] = [2, 2, 3] if int(den) == 8 else ([4] * (int(num) // 4) if int(den) == 16 else [4])
+                meter["groupings"] = [num]
+            meter["confidence"] = 1.0
         except Exception:
             pass  # keep detected
 
