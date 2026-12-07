@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v10 - latest)
-- Beat tracker: circular distance scoring for group starts, higher phase resolution (64), tighter window (0.28 unit), stronger odd/prog bias (esp. extreme /16), expanded candidates (incl. 5/16 7/16 11/16), adaptive threshold lowered to 0.018, refined half-tempo avoidance for metal chugs
-- Drum generator: expanded to ~68 styles (added tool_poly_ghost, meshuggah_open_chug, blast_ghost_ride, periphery_china, odd_cascade_poly, double_open_prog, ghost_china_odd, ride_bell_poly, seven_chug_ghost, eleven_poly, tool_open_ride, meshuggah_sidestick_poly, blast_to_odd_groove, tom_ride_fill, open_ghost_china, polymetric_11over4); higher diversity via unused-style preference, wider velocity scale, more boosts (ghost/fill/china/accent), increased density modulation
-- SD3 MIDI: punchier kick/snare velocity curves, longer cymbal sustain, tighter ghost/hat durations, reduced jitter on non-accents, improved humanization
+## Refinements (v11 - latest)
+- Beat tracker: multi-band energy novelty (low/mid/high) for better guitar/chug onset detection, adaptive threshold lowered to 0.016, novelty autocorrelation refinement in tempo estimation, tighter phase window (0.26), higher phase resolution (72), IOI consistency bonus in meter scoring, stronger odd/prog bias
+- Drum generator: expanded to ~78 styles (added math_rock_odd, half_time_prog, animals_as_leaders, polymetric_13over8, ghost_china_ride, double_blast_odd, ride_open_poly, tom_cascade_odd, meshuggah_half_chug, tool_odd_fill); higher diversity via bar-wise density modulation, wider velocity scale, more boosts and culls
+- SD3 MIDI: punchier kick/snare velocity curves (higher multipliers), longer cymbal sustain, tighter ghost/hat durations, increased jitter range on hats/ghosts, duration humanization, better overall authenticity for metal kits
 - Five distinct variation takes with diverse themes, dynamics, ghost densities, density variation, and style shifts

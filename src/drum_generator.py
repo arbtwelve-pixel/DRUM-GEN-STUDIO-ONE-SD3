@@ -83,7 +83,7 @@ STYLES = [
     "thirteen_chug_ghost",
     "ride_ghost_odd",
     "china_poly",
-    # v10 expanded diversity
+    # v11 expanded diversity
     "tool_poly_ghost",
     "meshuggah_open_chug",
     "blast_ghost_ride",
@@ -100,6 +100,17 @@ STYLES = [
     "tom_ride_fill",
     "open_ghost_china",
     "polymetric_11over4",
+    # v11 new
+    "math_rock_odd",
+    "half_time_prog",
+    "animals_as_leaders",
+    "polymetric_13over8",
+    "ghost_china_ride",
+    "double_blast_odd",
+    "ride_open_poly",
+    "tom_cascade_odd",
+    "meshuggah_half_chug",
+    "tool_odd_fill",
 ]
 
 
@@ -742,6 +753,97 @@ def _make_pattern(style: str, meter: Dict, bpm: float, bars: int, seed: int) -> 
             if rng.random() < 0.45:
                 add(t, CLHAT, 67, 0.003)
 
+        # v11 new styles
+        elif style == "math_rock_odd":
+            if is_group or (i % 5 == 0 and rng.random() < 0.4):
+                add(t, KICK, 108 + rng.randint(-4, 6), 0.007)
+            if is_down or bar_pos % 3 == 2:
+                add(t, SNARE, 102, 0.011)
+            if rng.random() < 0.42:
+                add(t, RIDE if rng.random() < 0.6 else BELL, 74 + rng.randint(0, 10), 0.055)
+            if rng.random() < 0.25:
+                add(t, SIDESTICK, 48 + rng.randint(0, 12), 0.004)
+
+        elif style == "half_time_prog":
+            if is_group and rng.random() < 0.55:
+                add(t, KICK, 112, 0.009)
+            if is_down or (bar_pos == num // 2 and rng.random() < 0.7):
+                add(t, SNARE, 100, 0.012)
+            if rng.random() < 0.35:
+                add(t, OPENHAT if rng.random() < 0.3 else CLHAT, 72, 0.005)
+
+        elif style == "animals_as_leaders":
+            if is_group or i % 3 == 0:
+                add(t, KICK, 116 + rng.randint(-5, 7), 0.006)
+            if is_down or (rng.random() < 0.22 and bar_pos in groups):
+                add(t, SNARE, 109, 0.01)
+            if rng.random() < 0.38:
+                add(t, RIDE, 81 + rng.randint(0, 8), 0.06)
+            if rng.random() < 0.28:
+                add(t, SIDESTICK, 50, 0.004)
+
+        elif style == "polymetric_13over8":
+            if i % 13 == 0 or is_group:
+                add(t, KICK, 110, 0.007)
+            if is_down or i % 8 == 3:
+                add(t, SNARE, 103, 0.01)
+            if rng.random() < 0.48:
+                add(t, CLHAT, 69, 0.003)
+
+        elif style == "ghost_china_ride":
+            if is_group and rng.random() < 0.6:
+                add(t, KICK, 96, 0.008)
+            if is_down:
+                add(t, SNARE, 101, 0.011)
+            if rng.random() < 0.58:
+                add(t, SIDESTICK, 46 + rng.randint(0, 16), 0.004)
+            if is_down or rng.random() < 0.22:
+                add(t, CHINA if rng.random() < 0.45 else RIDE, 102, 0.075)
+
+        elif style == "double_blast_odd":
+            if i % 2 == 0 or is_group:
+                add(t, KICK, 120, 0.004)
+            if is_down or i % 3 == 0:
+                add(t, SNARE, 114, 0.005)
+            if rng.random() < 0.5:
+                add(t, CLHAT, 88, 0.002)
+
+        elif style == "ride_open_poly":
+            if is_group or i % 4 == 0:
+                add(t, KICK, 99, 0.008)
+            if is_down or bar_pos % 3 == 1:
+                add(t, SNARE, 97, 0.01)
+            if rng.random() < 0.65:
+                add(t, OPENHAT if rng.random() < 0.4 else RIDE, 79, 0.006)
+
+        elif style == "tom_cascade_odd":
+            if is_group:
+                add(t, KICK, 103, 0.008)
+            if is_down:
+                add(t, SNARE, 106, 0.01)
+            if bar_pos > num - 5 and rng.random() < 0.6:
+                tom = [TOM_H, TOM_M, TOM_L, TOM_F][rng.randint(0, 3)]
+                add(t, tom, 90 + rng.randint(0, 12), 0.018)
+
+        elif style == "meshuggah_half_chug":
+            if is_group or (i % 4 == 0 and rng.random() < 0.35):
+                add(t, KICK, 115 + rng.randint(-4, 6), 0.007)
+            if is_down or (bar_pos % 2 == 1 and rng.random() < 0.45):
+                add(t, SNARE, 108, 0.01)
+            if rng.random() < 0.42:
+                add(t, CLHAT, 68, 0.003)
+
+        elif style == "tool_odd_fill":
+            if is_group and rng.random() < 0.65:
+                add(t, KICK, 94, 0.008)
+            if is_down or rng.random() < 0.25:
+                add(t, SNARE, 99, 0.011)
+            if bar_pos > num - 4 and rng.random() < 0.5:
+                tom = [TOM_H, TOM_M][rng.randint(0, 1)]
+                add(t, tom, 86, 0.015)
+            if rng.random() < 0.35:
+                add(t, RIDE, 77, 0.05)
+
         else:
             if is_group:
                 add(t, KICK, 102, 0.008)
@@ -762,7 +864,7 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
     for i in range(n):
         # Prefer unused styles for the five takes
         available = [s for s in STYLES if s not in used_styles]
-        if not available or rng_global.random() < 0.25:
+        if not available or rng_global.random() < 0.22:
             style = rng_global.choice(STYLES)
         else:
             style = rng_global.choice(available)
@@ -770,30 +872,36 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         seed = 1000 + i * 73 + int(bpm * 17) % 2000 + hash(style) % 500
         pattern = _make_pattern(style, meter, bpm, bars, seed)
         local = random.Random(seed + 19)
-        scale = 0.58 + 0.68 * local.random()  # wider range
-        ghost_boost = local.random() < 0.70
-        fill_boost = local.random() < 0.55
-        hat_drop = local.random() < 0.45
-        density_cull = local.random() < 0.55
-        accent_boost = local.random() < 0.42
-        china_boost = local.random() < 0.30
+        scale = 0.55 + 0.72 * local.random()  # wider range
+        ghost_boost = local.random() < 0.72
+        fill_boost = local.random() < 0.58
+        hat_drop = local.random() < 0.48
+        density_cull = local.random() < 0.58
+        accent_boost = local.random() < 0.45
+        china_boost = local.random() < 0.32
+        # Bar-wise density modulation for more variation
+        num = meter.get("numerator", 7)
+        bar_dur = (num / float(meter.get("denominator", 8))) * 4.0 * (60.0 / bpm)
         for e in pattern:
             e["velocity"] = max(1, min(127, int(e["velocity"] * scale)))
+            bar_idx = int(e["time"] / max(0.1, bar_dur))
+            bar_mod = 0.85 + 0.3 * ((bar_idx % 3) / 2.0)  # subtle bar variation
+            e["velocity"] = max(1, min(127, int(e["velocity"] * bar_mod)))
             if ghost_boost and e["note"] == SIDESTICK:
-                e["velocity"] = min(127, int(e["velocity"] * 1.45))
+                e["velocity"] = min(127, int(e["velocity"] * 1.48))
             if accent_boost and e["note"] in (KICK, SNARE) and e["velocity"] > 95:
-                e["velocity"] = min(127, int(e["velocity"] * 1.15))
-            if fill_boost and e["note"] in (TOM_H, TOM_M, TOM_L, TOM_F, CRASH, CHINA):
-                e["velocity"] = min(127, e["velocity"] + 25)
-            if china_boost and e["note"] == CHINA:
                 e["velocity"] = min(127, int(e["velocity"] * 1.18))
-            if hat_drop and e["note"] in (CLHAT, OPENHAT) and local.random() < 0.20:
-                e["velocity"] = max(1, int(e["velocity"] * 0.55))
-            if density_cull and e["note"] in (CLHAT, OPENHAT, SIDESTICK) and local.random() < 0.14:
+            if fill_boost and e["note"] in (TOM_H, TOM_M, TOM_L, TOM_F, CRASH, CHINA):
+                e["velocity"] = min(127, e["velocity"] + 28)
+            if china_boost and e["note"] == CHINA:
+                e["velocity"] = min(127, int(e["velocity"] * 1.20))
+            if hat_drop and e["note"] in (CLHAT, OPENHAT) and local.random() < 0.22:
+                e["velocity"] = max(1, int(e["velocity"] * 0.52))
+            if density_cull and e["note"] in (CLHAT, OPENHAT, SIDESTICK) and local.random() < 0.16:
                 e["velocity"] = 0
             # Occasional slight timing nudge for diversity
-            if local.random() < 0.12:
-                e["time"] = max(0.0, e["time"] + local.uniform(-0.010, 0.010))
+            if local.random() < 0.15:
+                e["time"] = max(0.0, e["time"] + local.uniform(-0.012, 0.012))
         pattern = [e for e in pattern if e["velocity"] > 0]
         takes.append(pattern)
     return takes
