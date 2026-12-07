@@ -5,15 +5,16 @@ Pure-Python Standard MIDI File (SMF) writer:
 - Channel 10 (index 9) for drums
 - GM drum map notes
 - Note-on / note-off pairs with proper durations
-- Metal-oriented velocity curves (strong accents, controlled ghosts)
-- Micro-timing humanization (± a few ticks)
+- Metal-oriented velocity curves (strong accents on group starts, controlled ghosts)
+- Micro-timing humanization (± a few ticks, less on accents)
 - Same-note collision avoidance (prevents stuck notes)
-- Tempo meta event
+- Tempo + time-signature meta events
 """
 from __future__ import annotations
-from typing import Dict, List
+from typing import Dict, List, Optional
 import struct
 from pathlib import Path
+import random
 
 
 def _varlen(n: int) -> bytes:
@@ -32,29 +33,32 @@ def _tempo_us(bpm: float) -> int:
     return int(round(60_000_000.0 / max(1.0, bpm)))
 
 
-def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 480) -> None:
+def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 480, meter: Optional[Dict] = None) -> None:
     """Write a Type-1 SMF with drum events on channel 10."""
-    # Sort and lightly humanize
-    import random
     rng = random.Random(hash(path) & 0xFFFFFFFF)
     processed = []
     for e in sorted(events, key=lambda x: x["time"]):
-        # Micro-timing ±8 ticks at 480 ppq ≈ ±10 ms at 120 bpm
-        jitter_ticks = rng.randint(-8, 8)
+        # Micro-timing: less jitter on strong accents
+        base_vel = int(e["velocity"])
+        jitter_range = 5 if base_vel > 100 else 9
+        jitter_ticks = rng.randint(-jitter_range, jitter_range)
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
-        vel = int(e["velocity"])
-        # Mild compression + accent boost for metal punch
-        if vel > 100:
-            vel = min(127, int(vel * 1.04 + 2))
-        elif vel < 60:
-            vel = max(1, int(vel * 0.92))
+        vel = base_vel
+        # Metal velocity curve: accent boost, ghost compression
+        if vel > 105:
+            vel = min(127, int(vel * 1.06 + 3))
+        elif vel > 85:
+            vel = min(127, int(vel * 1.02))
+        elif vel < 55:
+            vel = max(1, int(vel * 0.88))
         dur = float(e.get("duration", 0.04))
-        # Slightly longer for crashes/rides, shorter for hats/kicks
         note = int(e["note"])
         if note in (49, 52, 51, 53):  # crash, china, ride, bell
-            dur = max(dur, 0.12)
+            dur = max(dur, 0.15)
         elif note in (36, 38):  # kick/snare
-            dur = min(dur, 0.025)
+            dur = min(dur, 0.022)
+        elif note in (37,):  # sidestick/ghost
+            dur = min(dur, 0.008)
         processed.append({
             "time": t_sec,
             "note": note,
@@ -62,43 +66,43 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
             "duration": dur,
         })
 
-    # Convert to ticks
     sec_per_tick = 60.0 / (bpm * ticks_per_beat)
-    tick_events = []  # (tick, type, note, vel) type 0=off, 1=on
-    active = {}  # note -> list of end ticks for collision handling
+    tick_events = []
+    active = {}
     for e in processed:
         start_tick = int(round(e["time"] / sec_per_tick))
         end_tick = start_tick + max(1, int(round(e["duration"] / sec_per_tick)))
         note = e["note"]
-        # Collision: if same note still active, force earlier note-off
         if note in active:
             for prev_end in active[note]:
                 if prev_end > start_tick:
-                    # Insert forced off just before this on
                     tick_events.append((max(0, start_tick - 1), 0, note, 0))
             active[note] = []
         tick_events.append((start_tick, 1, note, e["velocity"]))
         tick_events.append((end_tick, 0, note, 0))
         active.setdefault(note, []).append(end_tick)
 
-    tick_events.sort(key=lambda x: (x[0], x[1]))  # offs before ons at same tick preferred? actually sort stable
+    tick_events.sort(key=lambda x: (x[0], x[1]))
 
-    # Build track data
     track = bytearray()
     # Tempo meta
     track += _varlen(0) + b"\xFF\x51\x03" + struct.pack(">I", _tempo_us(bpm))[1:]
-    # Time signature optional (we omit for simplicity; SD3 reads fine)
+    # Time signature meta if provided
+    if meter:
+        num = int(meter.get("numerator", 4))
+        den = int(meter.get("denominator", 4))
+        # MIDI: nn=num, dd=log2(den), cc=metronome, bb=32nds
+        dd = {1: 0, 2: 1, 4: 2, 8: 3, 16: 4}.get(den, 2)
+        track += _varlen(0) + b"\xFF\x58\x04" + bytes([num & 0xFF, dd, 24, 8])
     last_tick = 0
     for tick, typ, note, vel in tick_events:
         delta = max(0, tick - last_tick)
         track += _varlen(delta)
-        status = 0x99 if typ == 1 else 0x89  # ch 10 (0x9) note-on / note-off
+        status = 0x99 if typ == 1 else 0x89  # ch 10
         track += bytes([status, note & 0x7F, vel & 0x7F])
         last_tick = tick
-    # End of track
     track += _varlen(0) + b"\xFF\x2F\x00"
 
-    # Header
     header = b"MThd" + struct.pack(">IHHH", 6, 1, 1, ticks_per_beat)
     track_chunk = b"MTrk" + struct.pack(">I", len(track)) + track
     data = header + track_chunk
@@ -106,12 +110,12 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
     Path(path).write_bytes(data)
 
 
-def export_takes(takes: List[List[Dict]], bpm: float, prefix: str = "drum_takes", meter: Dict = None) -> List[str]:
+def export_takes(takes: List[List[Dict]], bpm: float, prefix: str = "drum_takes", meter: Optional[Dict] = None) -> List[str]:
     """Export n takes to MIDI files."""
     paths = []
     for i, events in enumerate(takes, 1):
         path = f"{prefix}_{i}.mid"
-        write_midi(events, bpm, path)
+        write_midi(events, bpm, path, meter=meter)
         paths.append(path)
     return paths
 
