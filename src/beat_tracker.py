@@ -1,11 +1,11 @@
 """Onset-based beat tracker with refined odd-time / prog time-signature detection.
 
-Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/8, 11/8, 13/16,
-15/16, 17/16, 19/16, 21/16, 23/16, 25/16, 27/16, 29/16, 31/16, 33/16, 35/16,
-37/16 and more) plus automatic grouping suggestions (2+2+3, 3+2+2, 4+3, etc.).
+Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8,
+13/8, 13/16, 15/16, 17/16, 19/16, 21/16, 23/16, 25/16, 27/16, 29/16, 31/16, 33/16,
+35/16, 37/16, 39/16 etc.) plus automatic grouping suggestions (2+2+3, 3+2+2, 4+3 etc.).
 
-Uses energy-novelty onset detection with adaptive threshold and group-start
-phase scoring biased toward odd prog meters.
+Uses energy-novelty onset detection with adaptive threshold and distance-weighted
+group-start phase scoring biased toward odd prog meters.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -44,7 +44,7 @@ def _energy_onsets(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray, 
     return times, novelty
 
 
-def _adaptive_threshold(novelty: np.ndarray, base: float = 0.028) -> np.ndarray:
+def _adaptive_threshold(novelty: np.ndarray, base: float = 0.025) -> np.ndarray:
     """Adaptive local threshold, tuned lower for sparse metal/prog onsets."""
     if len(novelty) < 8:
         return np.full_like(novelty, base)
@@ -54,7 +54,7 @@ def _adaptive_threshold(novelty: np.ndarray, base: float = 0.028) -> np.ndarray:
         lo = max(0, i - window)
         hi = min(len(novelty), i + window)
         local = novelty[lo:hi]
-        thr[i] = max(base, np.mean(local) * 1.08 + np.std(local) * 0.35)
+        thr[i] = max(base, np.mean(local) * 1.05 + np.std(local) * 0.32)
     return thr
 
 
@@ -96,6 +96,8 @@ def _suggest_groupings(num: int, den: int) -> List[List[int]]:
         candidates = {
             5: [[3, 2], [2, 3]],
             7: [[4, 3], [3, 4], [2, 2, 3]],
+            9: [[3, 3, 3], [2, 2, 2, 3], [4, 5]],
+            11: [[3, 3, 3, 2], [4, 4, 3], [2, 2, 2, 2, 3]],
         }
         return candidates.get(num, [[num]])
     if den == 8:
@@ -104,6 +106,8 @@ def _suggest_groupings(num: int, den: int) -> List[List[int]]:
             7: [[2, 2, 3], [3, 2, 2], [2, 3, 2]],
             9: [[2, 2, 2, 3], [3, 3, 3], [2, 3, 2, 2]],
             11: [[3, 3, 3, 2], [2, 2, 2, 2, 3], [3, 2, 3, 3]],
+            13: [[3, 3, 3, 4], [4, 3, 3, 3], [2, 2, 2, 2, 2, 3]],
+            15: [[3, 3, 3, 3, 3], [4, 4, 4, 3]],
             6: [[3, 3], [2, 2, 2]],
             12: [[3, 3, 3, 3], [2, 2, 2, 2, 2, 2]],
         }
@@ -132,6 +136,7 @@ def _suggest_groupings(num: int, den: int) -> List[List[int]]:
             33: [[3] * 11],
             35: [[4] * 8 + [3]],
             37: [[4] * 8 + [5]],
+            39: [[4] * 9 + [3], [3] * 13],
         }
         if num in fav:
             base.extend(fav[num])
@@ -147,7 +152,9 @@ def _suggest_groupings(num: int, den: int) -> List[List[int]]:
 
 
 def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: List[int]) -> float:
-    """Score how well onsets lock to group-start accents for this meter."""
+    """Score how well onsets lock to group-start accents for this meter.
+    Distance-weighted hits + odd/prog bias.
+    """
     if len(onsets) < 3:
         return 0.0
     bar_dur = (num / float(den)) * 4.0 * (60.0 / bpm)
@@ -160,23 +167,26 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: Lis
         group_offsets.append(pos)
         pos += g * unit
     best = 0.0
-    window = unit * 0.38
-    phases = np.linspace(0, bar_dur, 16, endpoint=False)
+    window = unit * 0.42
+    phases = np.linspace(0, bar_dur, 24, endpoint=False)
     for phase_shift in phases:
-        hits = 0
+        weighted_hits = 0.0
         for o in onsets:
             rel = (o - phase_shift) % bar_dur
-            for go in group_offsets:
-                if abs(rel - go) < window or abs(rel - go + bar_dur) < window:
-                    hits += 1
-                    break
-        score = hits / max(1, len(onsets))
+            min_dist = min(abs(rel - go) for go in group_offsets)
+            min_dist = min(min_dist, abs(rel - group_offsets[0] + bar_dur))
+            if min_dist < window:
+                # Closer to group start scores higher
+                weighted_hits += 1.0 - (min_dist / window) * 0.4
+        score = weighted_hits / max(1, len(onsets))
         # Stronger odd-meter and prog bias
-        odd_bias = 1.22 if num % 2 == 1 else 1.0
+        odd_bias = 1.28 if num % 2 == 1 else 1.0
         if den == 16 and num > 12:
+            odd_bias *= 1.10
+        if den == 8 and num in (5, 7, 9, 11, 13):
             odd_bias *= 1.08
-        if den == 8 and num in (5, 7, 9, 11):
-            odd_bias *= 1.06
+        if den == 4 and num in (5, 7, 9, 11):
+            odd_bias *= 1.05
         best = max(best, score * odd_bias)
     return best
 
@@ -184,28 +194,26 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: Lis
 def _detect_meter(onsets: np.ndarray, bpm: float) -> Dict:
     """Search candidate meters and pick best-scoring with groupings."""
     candidates = [
-        # /4 odds
-        (5, 4), (7, 4),
+        # /4 odds and common
+        (5, 4), (7, 4), (9, 4), (11, 4), (4, 4), (3, 4),
         # /8
-        (5, 8), (6, 8), (7, 8), (9, 8), (11, 8), (12, 8),
+        (5, 8), (6, 8), (7, 8), (9, 8), (11, 8), (12, 8), (13, 8), (15, 8),
         # /16 extreme odd
         (13, 16), (15, 16), (17, 16), (19, 16), (21, 16), (23, 16),
-        (25, 16), (27, 16), (29, 16), (31, 16), (33, 16), (35, 16), (37, 16),
-        # common
-        (4, 4), (3, 4),
+        (25, 16), (27, 16), (29, 16), (31, 16), (33, 16), (35, 16), (37, 16), (39, 16),
     ]
     best_score = -1.0
     best = {"numerator": 7, "denominator": 8, "confidence": 0.4, "groupings": [2, 2, 3]}
     for num, den in candidates:
         groupings_list = _suggest_groupings(num, den)
-        for groups in groupings_list[:4]:
+        for groups in groupings_list[:5]:
             sc = _score_meter(onsets, bpm, num, den, groups)
             if sc > best_score:
                 best_score = sc
                 best = {
                     "numerator": num,
                     "denominator": den,
-                    "confidence": float(min(0.97, sc)),
+                    "confidence": float(min(0.98, sc)),
                     "groupings": groups,
                 }
     return best
@@ -216,7 +224,7 @@ def analyze(path: str, force_bpm: Optional[float] = None) -> Dict:
     y, sr = _load_audio(path)
     duration = len(y) / float(sr)
     times, novelty = _energy_onsets(y, sr)
-    thr = _adaptive_threshold(novelty, base=0.028)
+    thr = _adaptive_threshold(novelty, base=0.025)
     # Two-pass tempo for better min_dist
     rough_onsets = _detect_onsets(times, novelty, thr, 140.0)
     rough_bpm = force_bpm or _estimate_tempo(rough_onsets)
