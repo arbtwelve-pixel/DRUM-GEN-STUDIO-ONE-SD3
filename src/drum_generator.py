@@ -29,17 +29,17 @@ RIDE2 = 59  # alternate ride
 
 STYLES = [
     "meshuggah_chug", "meshuggah_polymetric", "meshuggah_13", "meshuggah_open_poly", "meshuggah_4over3",
-    "meshuggah_chug_poly", "meshuggah_odd_lock", "meshuggah_heavy_poly", "meshuggah_13style",
-    "tool_ghost_heavy", "tool_backbeat_odd", "tool_ride_ghost", "tool_odd_backbeat", "tool_polymetric",
-    "tool_odd_ghost", "tool_ghost_cascade", "tool_odd_fill", "djent_chug", "djent_poly", "djent_syncopated",
-    "djent_open", "djent_13", "djent_ghost_poly", "periphery_ride", "periphery_china", "periphery_ghost",
-    "periphery_poly", "periphery_odd", "blast_groove", "blast_half", "blast_to_groove", "blast_double",
+    "meshuggah_chug_poly", "meshuggah_odd_lock", "meshuggah_heavy_poly", "meshuggah_13style", "meshuggah_nyquist",
+    "meshuggah_bleed", "tool_ghost_heavy", "tool_backbeat_odd", "tool_ride_ghost", "tool_odd_backbeat", "tool_polymetric",
+    "tool_odd_ghost", "tool_ghost_cascade", "tool_odd_fill", "tool_lateralus", "djent_chug", "djent_poly", "djent_syncopated",
+    "djent_open", "djent_13", "djent_ghost_poly", "djent_periphery", "periphery_ride", "periphery_china", "periphery_ghost",
+    "periphery_poly", "periphery_odd", "periphery_tesseract", "blast_groove", "blast_half", "blast_to_groove", "blast_double",
     "blast_odd", "double_bass_china", "double_bass_ride", "double_kick_poly", "double_bass_odd",
     "double_bass_poly", "math_rock", "math_poly", "math_odd_fill", "math_rock_fill", "math_rock_odd",
     "cascade_ghost", "open_hat_poly", "ghost_tom_cascade", "ghost_cascade", "cascade_poly",
     "open_hat_ghost", "open_hat_prog", "china_ride_blast", "fill_heavy", "polymetric_overlay",
     "ride_bell_prog", "ride_china_prog", "snare_ghost_odd", "kick_snare_lock", "open_close_hat",
-    "floor_accent", "cascade_open", "math_odd_prog",
+    "floor_accent", "cascade_open", "math_odd_prog", "animals_poly", "tesseract_odd", "meshuggah_obzen",
 ]
 
 
@@ -76,7 +76,7 @@ def _make_pattern(style: str, groups: List[int], bar_dur: float, num: int, den: 
 
     # Accent on group starts (core prog lock)
     for i, gs in enumerate(group_starts):
-        accent = 120 + rng.randint(-5, 10)  # even stronger group-locked accents for metal punch
+        accent = 122 + rng.randint(-4, 8)  # even stronger group-locked accents for metal punch
         if style.startswith("meshuggah") or style.startswith("djent"):
             add(gs, KICK, accent)
             if rng.random() < 0.85:
@@ -206,6 +206,14 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         ("open_hat_prog", 1.06, 0.42),
         ("math_rock_odd", 0.82, 0.68),
         ("cascade_ghost", 0.89, 0.55),
+        ("meshuggah_nyquist", 1.38, 0.12),
+        ("tool_lateralus", 0.70, 0.90),
+        ("animals_poly", 1.15, 0.35),
+        ("tesseract_odd", 0.95, 0.55),
+        ("meshuggah_obzen", 1.40, 0.11),
+        ("periphery_tesseract", 0.87, 0.58),
+        ("djent_periphery", 1.18, 0.32),
+        ("meshuggah_bleed", 1.33, 0.16),
     ]
 
     for i in range(n):

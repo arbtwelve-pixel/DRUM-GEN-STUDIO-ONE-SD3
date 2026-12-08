@@ -56,15 +56,15 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         vel = base_vel
         # Authentic metal velocity curve for SD3: punchier kick/snare, tighter ghosts, controlled cymbals
         if note == 36 and vel > 90:  # kick punch
-            vel = min(127, int(vel * 1.38 + 18))  # punchy but controlled for SD3
+            vel = min(127, int(vel * 1.42 + 20))  # punchier but controlled for SD3
         elif note == 38 and vel > 85:  # snare crack
-            vel = min(127, int(vel * 1.28 + 14))
+            vel = min(127, int(vel * 1.32 + 16))
         elif note in (49, 52) and vel > 80:  # crash/china
-            vel = min(127, int(vel * 1.18 + 10))
+            vel = min(127, int(vel * 1.22 + 12))
         elif note in (51, 53) and vel > 70:  # ride/bell
-            vel = min(127, int(vel * 1.10 + 6))
+            vel = min(127, int(vel * 1.12 + 8))
         elif note == 37 and vel < 65:  # ghost tighter
-            vel = max(1, int(vel * 0.55))
+            vel = max(1, int(vel * 0.50))
         elif vel > 115:
             vel = min(127, int(vel * 1.12 + 10))
         elif vel > 90:
@@ -80,11 +80,11 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         elif note in (51, 53):  # ride, bell
             dur = max(dur, 0.38)
         elif note in (36, 38):  # kick/snare short and punchy but triggerable
-            dur = min(max(dur, 0.0045), 0.012)
+            dur = min(max(dur, 0.0040), 0.011)
         elif note in (37,):  # sidestick/ghost very short
-            dur = min(dur, 0.0012)
+            dur = min(dur, 0.0010)
         elif note in (42, 46):  # hats tight
-            dur = min(dur, 0.0020)
+            dur = min(dur, 0.0018)
         # Slight duration humanization
         dur *= 0.92 + rng.random() * 0.14
         processed.append({

@@ -59,7 +59,7 @@ def _multi_band_energy_onsets(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[n
     novelty_mid = np.maximum(0.0, np.diff(energy_mid, prepend=energy_mid[0]))
     novelty_high = np.maximum(0.0, np.diff(energy_high, prepend=energy_high[0]))
     # Weighted: emphasize full + high for chug attacks, slight mid for body
-    novelty = 0.28 * novelty_full + 0.08 * novelty_low + 0.20 * novelty_mid + 0.44 * novelty_high  # higher high-band weight for chug attacks
+    novelty = 0.25 * novelty_full + 0.06 * novelty_low + 0.18 * novelty_mid + 0.51 * novelty_high  # even higher high-band weight for chug attacks
     if len(novelty) > 8:
         for k in (3, 5):
             kernel = np.ones(k) / k
@@ -68,23 +68,23 @@ def _multi_band_energy_onsets(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[n
     return times, novelty
 
 
-def _adaptive_threshold(novelty: np.ndarray, base: float = 0.0065) -> np.ndarray:
+def _adaptive_threshold(novelty: np.ndarray, base: float = 0.0058) -> np.ndarray:
     """Adaptive local threshold, tuned for sparse metal/prog onsets and denser chugs."""
     if len(novelty) < 8:
         return np.full_like(novelty, base)
-    window = max(10, len(novelty) // 20)
+    window = max(8, len(novelty) // 25)
     thr = np.zeros_like(novelty)
     for i in range(len(novelty)):
         lo = max(0, i - window)
         hi = min(len(novelty), i + window)
         local = novelty[lo:hi]
-        thr[i] = max(base, np.mean(local) * 1.01 + np.std(local) * 0.35)
+        thr[i] = max(base, np.mean(local) * 0.98 + np.std(local) * 0.32)
     return thr
 
 
 def _detect_onsets(times: np.ndarray, novelty: np.ndarray, thr: np.ndarray, bpm_hint: float = 140.0) -> np.ndarray:
     peaks = []
-    min_dist = max(0.014, 60.0 / (bpm_hint * 9.0))  # tighter for dense chugs / 16ths
+    min_dist = max(0.012, 60.0 / (bpm_hint * 10.0))  # tighter for dense chugs / 16ths
     last = -999.0
     for i in range(1, len(novelty) - 1):
         if novelty[i] > thr[i] and novelty[i] >= novelty[i - 1] and novelty[i] >= novelty[i + 1]:
@@ -129,10 +129,15 @@ def _estimate_tempo(onsets: np.ndarray, novelty: Optional[np.ndarray] = None, ti
     # Half-tempo avoidance: prefer double if density supports metal chug rates
     density = len(onsets) / max(0.1, onsets[-1] - onsets[0])
     double_cand = candidate * 2.0
-    if 90 <= double_cand <= 220 and density > 1.15:
+    if 80 <= double_cand <= 230 and density > 1.05:
         double_bin = min(len(hist) - 1, int((double_cand - min_bpm) / ((max_bpm - min_bpm) / 100)))
-        if hist[double_bin] > 1 or density > 1.55 or abs(double_cand - median_bpm) < abs(candidate - median_bpm) * 0.55:
+        if hist[double_bin] > 0 or density > 1.4 or abs(double_cand - median_bpm) < abs(candidate - median_bpm) * 0.6:
             candidate = double_cand
+    # Prefer closer to common metal tempos if close
+    if 120 <= candidate <= 180:
+        pass
+    elif 60 <= candidate <= 90 and density > 1.2:
+        candidate *= 2.0
     return float(np.clip(candidate, min_bpm, max_bpm))
 
 
@@ -215,8 +220,8 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: Lis
         group_offsets.append(pos)
         pos += g * unit
     best = 0.0
-    window = unit * 0.075  # tighter phase window for precise group-start lock
-    phases = np.linspace(0, bar_dur, 480, endpoint=False)
+    window = unit * 0.062  # tighter phase window for precise group-start lock
+    phases = np.linspace(0, bar_dur, 640, endpoint=False)
     for phase_shift in phases:
         weighted_hits = 0.0
         for o in onsets:
@@ -240,15 +245,15 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, groups: Lis
                     matches += 1
             score *= 1.0 + 0.55 * (matches / max(1, len(ioi)))
         # Stronger odd-meter and prog bias, especially extreme /16 and /8
-        odd_bias = 2.15 if num % 2 == 1 else 1.0
+        odd_bias = 2.35 if num % 2 == 1 else 1.0
         if den == 16 and num > 12:
-            odd_bias *= 1.95
+            odd_bias *= 2.05
         if den == 8 and num in (5, 7, 9, 11, 13, 15):
-            odd_bias *= 1.65
+            odd_bias *= 1.75
         if den == 4 and num in (5, 7, 9, 11):
-            odd_bias *= 1.45
+            odd_bias *= 1.55
         if num % 2 == 0 and den == 4 and len(onsets) > 8:
-            odd_bias *= 0.72
+            odd_bias *= 0.65
         best = max(best, score * odd_bias)
     return best
 
@@ -263,7 +268,7 @@ def _detect_meter(onsets: np.ndarray, bpm: float) -> Dict:
         # /16 extreme odd + common
         (5, 16), (7, 16), (11, 16), (13, 16), (15, 16), (17, 16), (19, 16), (21, 16), (23, 16),
         (25, 16), (27, 16), (29, 16), (31, 16), (33, 16), (35, 16), (37, 16), (39, 16), (41, 16),
-        (43, 16), (45, 16), (47, 16), (49, 16),
+        (43, 16), (45, 16), (47, 16), (49, 16), (51, 16), (53, 16),
     ]
     best_score = -1.0
     best = {"numerator": 7, "denominator": 8, "confidence": 0.4, "groupings": [2, 2, 3]}
@@ -287,7 +292,7 @@ def analyze(path: str, force_bpm: Optional[float] = None) -> Dict:
     y, sr = _load_audio(path)
     duration = len(y) / float(sr)
     times, novelty = _multi_band_energy_onsets(y, sr)
-    thr = _adaptive_threshold(novelty, base=0.0065)
+    thr = _adaptive_threshold(novelty, base=0.0058)
     # Two-pass tempo for better min_dist
     rough_onsets = _detect_onsets(times, novelty, thr, 140.0)
     rough_bpm = force_bpm or _estimate_tempo(rough_onsets, novelty, times)
