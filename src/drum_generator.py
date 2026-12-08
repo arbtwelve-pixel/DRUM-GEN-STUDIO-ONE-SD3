@@ -29,15 +29,17 @@ RIDE2 = 59  # alternate ride
 
 STYLES = [
     "meshuggah_chug", "meshuggah_polymetric", "meshuggah_13", "meshuggah_open_poly", "meshuggah_4over3",
-    "meshuggah_chug_poly", "meshuggah_odd_lock", "tool_ghost_heavy", "tool_backbeat_odd", "tool_ride_ghost",
-    "tool_odd_backbeat", "tool_polymetric", "tool_odd_ghost", "djent_chug", "djent_poly", "djent_syncopated",
-    "djent_open", "periphery_ride", "periphery_china", "periphery_ghost", "periphery_poly",
-    "blast_groove", "blast_half", "blast_to_groove", "blast_double", "double_bass_china", "double_bass_ride",
-    "double_kick_poly", "double_bass_odd", "math_rock", "math_poly", "math_odd_fill", "cascade_ghost",
-    "open_hat_poly", "ghost_tom_cascade", "ghost_cascade", "cascade_poly", "open_hat_ghost",
-    "china_ride_blast", "fill_heavy", "polymetric_overlay", "ride_bell_prog", "ride_china_prog",
-    "snare_ghost_odd", "kick_snare_lock", "open_close_hat", "floor_accent", "math_rock_fill",
-    "cascade_open", "double_bass_poly", "meshuggah_13style", "tool_odd_fill", "djent_ghost_poly",
+    "meshuggah_chug_poly", "meshuggah_odd_lock", "meshuggah_heavy_poly", "meshuggah_13style",
+    "tool_ghost_heavy", "tool_backbeat_odd", "tool_ride_ghost", "tool_odd_backbeat", "tool_polymetric",
+    "tool_odd_ghost", "tool_ghost_cascade", "tool_odd_fill", "djent_chug", "djent_poly", "djent_syncopated",
+    "djent_open", "djent_13", "djent_ghost_poly", "periphery_ride", "periphery_china", "periphery_ghost",
+    "periphery_poly", "periphery_odd", "blast_groove", "blast_half", "blast_to_groove", "blast_double",
+    "blast_odd", "double_bass_china", "double_bass_ride", "double_kick_poly", "double_bass_odd",
+    "double_bass_poly", "math_rock", "math_poly", "math_odd_fill", "math_rock_fill", "math_rock_odd",
+    "cascade_ghost", "open_hat_poly", "ghost_tom_cascade", "ghost_cascade", "cascade_poly",
+    "open_hat_ghost", "open_hat_prog", "china_ride_blast", "fill_heavy", "polymetric_overlay",
+    "ride_bell_prog", "ride_china_prog", "snare_ghost_odd", "kick_snare_lock", "open_close_hat",
+    "floor_accent", "cascade_open", "math_odd_prog",
 ]
 
 
@@ -74,7 +76,7 @@ def _make_pattern(style: str, groups: List[int], bar_dur: float, num: int, den: 
 
     # Accent on group starts (core prog lock)
     for i, gs in enumerate(group_starts):
-        accent = 118 + rng.randint(-6, 12)  # stronger group-locked accents
+        accent = 120 + rng.randint(-5, 10)  # even stronger group-locked accents for metal punch
         if style.startswith("meshuggah") or style.startswith("djent"):
             add(gs, KICK, accent)
             if rng.random() < 0.85:
@@ -130,13 +132,16 @@ def _make_pattern(style: str, groups: List[int], bar_dur: float, num: int, den: 
             add(fill_start + k * unit * 0.30, tom, 92 + rng.randint(-18, 22), 0.048)
         add(bar_dur - 0.010, CRASH, 118)
 
-    # Extra ghosts and hats for density, more musical placement (avoid exact group starts)
-    for j in range(int(18 * ghost_density)):
-        t = rng.random() * bar_dur
-        if min(abs(t - gs) for gs in group_starts) > unit * 0.15:  # avoid clashing with group accents
-            add(t, SIDESTICK, 22 + rng.randint(0, 36), 0.008)
-            if rng.random() < 0.55:
-                add(t, CLHAT, 48 + rng.randint(-12, 22), 0.014)
+    # Extra ghosts and hats for density, more musical placement (prefer off-beats, avoid group starts)
+    for j in range(int(22 * ghost_density)):
+        # Prefer positions near mid-group or off-group
+        base_gs = rng.choice(group_starts)
+        offset = unit * rng.choice([0.25, 0.33, 0.5, 0.66, 0.75, 0.85])
+        t = (base_gs + offset) % bar_dur
+        if min(abs(t - gs) for gs in group_starts) > unit * 0.12:
+            add(t, SIDESTICK, 18 + rng.randint(0, 42), 0.007)
+            if rng.random() < 0.60:
+                add(t + 0.002, CLHAT, 42 + rng.randint(-10, 28), 0.012)
 
     # Cull overlapping slightly for cleanliness
     events.sort(key=lambda e: e["time"])
@@ -169,44 +174,52 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
     rng_base = random.Random(int(bpm * 1000) + num * 100 + den + n * 17)
 
     themes = [
-        ("meshuggah_chug", 1.30, 0.16),
-        ("tool_ghost_heavy", 0.70, 0.90),
-        ("djent_poly", 1.20, 0.26),
-        ("double_bass_china", 1.40, 0.10),
-        ("math_rock", 0.80, 0.70),
-        ("meshuggah_4over3", 1.25, 0.20),
-        ("blast_to_groove", 1.15, 0.32),
-        ("periphery_ride", 0.90, 0.50),
-        ("open_hat_poly", 1.05, 0.40),
-        ("ride_bell_prog", 0.82, 0.60),
-        ("meshuggah_13style", 1.32, 0.14),
-        ("tool_polymetric", 0.75, 0.85),
-        ("double_bass_poly", 1.35, 0.12),
-        ("cascade_open", 0.92, 0.50),
-        ("math_rock_fill", 0.85, 0.65),
-        ("periphery_ghost", 0.88, 0.58),
-        ("meshuggah_chug_poly", 1.28, 0.18),
-        ("tool_odd_ghost", 0.68, 0.92),
-        ("djent_open", 1.18, 0.30),
-        ("blast_double", 1.25, 0.22),
-        ("cascade_poly", 0.95, 0.45),
-        ("open_hat_ghost", 1.00, 0.55),
-        ("math_odd_fill", 0.87, 0.63),
-        ("double_bass_odd", 1.38, 0.11),
+        ("meshuggah_chug", 1.32, 0.15),
+        ("tool_ghost_heavy", 0.68, 0.92),
+        ("djent_poly", 1.22, 0.25),
+        ("double_bass_china", 1.42, 0.09),
+        ("math_rock", 0.78, 0.72),
+        ("meshuggah_4over3", 1.28, 0.18),
+        ("blast_to_groove", 1.18, 0.30),
+        ("periphery_ride", 0.88, 0.52),
+        ("open_hat_poly", 1.08, 0.38),
+        ("ride_bell_prog", 0.80, 0.62),
+        ("meshuggah_13style", 1.35, 0.13),
+        ("tool_polymetric", 0.72, 0.88),
+        ("double_bass_poly", 1.38, 0.11),
+        ("cascade_open", 0.90, 0.52),
+        ("math_rock_fill", 0.83, 0.67),
+        ("periphery_ghost", 0.86, 0.60),
+        ("meshuggah_chug_poly", 1.30, 0.17),
+        ("tool_odd_ghost", 0.65, 0.95),
+        ("djent_open", 1.20, 0.28),
+        ("blast_double", 1.28, 0.20),
+        ("cascade_poly", 0.93, 0.47),
+        ("open_hat_ghost", 1.02, 0.53),
+        ("math_odd_fill", 0.85, 0.65),
+        ("double_bass_odd", 1.40, 0.10),
+        ("meshuggah_heavy_poly", 1.36, 0.14),
+        ("tool_ghost_cascade", 0.66, 0.94),
+        ("djent_13", 1.24, 0.24),
+        ("periphery_odd", 0.91, 0.48),
+        ("blast_odd", 1.22, 0.26),
+        ("open_hat_prog", 1.06, 0.42),
+        ("math_rock_odd", 0.82, 0.68),
+        ("cascade_ghost", 0.89, 0.55),
     ]
 
     for i in range(n):
         theme_style, base_dens, base_ghost = themes[i % len(themes)]
-        dens = base_dens * rng_base.uniform(0.70, 1.35)
-        ghost = base_ghost * rng_base.uniform(0.55, 1.45)
-        style = theme_style if rng_base.random() < 0.82 else rng_base.choice(style_pool)
+        dens = base_dens * rng_base.uniform(0.65, 1.40)
+        ghost = base_ghost * rng_base.uniform(0.50, 1.50)
+        style = theme_style if rng_base.random() < 0.75 else rng_base.choice(style_pool)
         take_rng = random.Random(rng_base.randint(0, 10**9))
 
         all_events = []
         for b in range(bars):
-            bar_dens = dens * (0.60 + 0.65 * math.sin(b * 0.70 + i * 0.50))
-            bar_ghost = ghost * (0.45 + 0.95 * take_rng.random())
-            bar_style = style if take_rng.random() < 0.60 else take_rng.choice(style_pool)
+            bar_dens = dens * (0.55 + 0.70 * math.sin(b * 0.65 + i * 0.55))
+            bar_ghost = ghost * (0.40 + 1.00 * take_rng.random())
+            bar_style = style if take_rng.random() < 0.50 else take_rng.choice(style_pool)
             bar_events = _make_pattern(bar_style, groups, bar_dur, num, den, take_rng, bar_dens, bar_ghost)
             for e in bar_events:
                 e["time"] += b * bar_dur
