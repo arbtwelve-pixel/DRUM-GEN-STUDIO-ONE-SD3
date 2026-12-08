@@ -11,7 +11,7 @@ Generates five distinct variation takes.
 - Correct bar length for any numerator/denominator
 - Pure-Python MIDI writer (no external deps beyond numpy/soundfile)
 - Group-aware patterns: accents locked to group starts
-- Adaptive onset threshold (~0.0055), stronger odd-meter scoring bias with distance weighting, expanded extreme odd + /4 candidates, two-pass tempo estimation with half-tempo avoidance for metal chugs, coarse-to-fine phase search
+- Adaptive onset threshold (~0.0055), stronger odd-meter scoring bias with distance weighting and grouping awareness, expanded extreme odd + /4 candidates, two-pass tempo estimation with half-tempo avoidance for metal chugs, coarse-to-fine phase search
 
 ## Usage
 ```bash
@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v21 - latest)
-- Beat tracker: implemented full onset-based analysis with multi-band novelty (weighted high-band for chugs), adaptive threshold (~0.0055 + MAD), two-pass tempo with half-tempo avoidance for metal density, coarse-to-fine phase search, strong odd-meter scoring bias (up to ~2.4x for extreme), expanded candidates including 55/16–59/16, improved grouping suggestions for 5/7/9/11/13/15/17 etc., min-distance peak picking.
-- Drum generator: expanded style pool (+ meshuggah_clockworks/rational/catch33, tool_schism/fear, periphery_reptile, tesseract_one, animals_as_leaders, car_bomb_poly, dillinger, polyphia/plini/intervals etc.), more unique thematic takes (50+), stronger group-locked accents, improved poly/4over3/13 handling, better bar-wise density/ghost modulation and style cycling for higher diversity while preserving thematic identity.
-- SD3 MIDI: tighter punchy kick/snare velocity curves (1.48+22 / 1.38+18), controlled cymbal sustain (0.50), shorter triggerable kicks/snares (0.0038–0.010s), tighter ghosts/hats, reduced accent jitter for authentic metal tightness, note-aware noise.
+## Refinements (v22 - latest)
+- Beat tracker: grouping-aware score bonus (onsets near group starts weighted higher), refined tempo estimation (median+histogram blend, tighter density-aware half/double), stronger high-band novelty weight for chug detection, slightly finer phase search, improved adaptive threshold.
+- Drum generator: fixed grid_step for cleaner placement, dedicated layers for meshuggah_clockworks/rational (tight locks) and car_bomb/dillinger (extreme poly overlays), higher bar-to-bar style cycling and density/ghost modulation for greater variation diversity while preserving thematic identity, improved fill and ghost placement.
+- SD3 MIDI: nuanced velocity curves (kick 1.42+18, snare 1.32+15) to reduce constant 127 clipping while keeping metal punch, tighter controlled durations, refined note-off collision handling, subtle note-aware humanization.
 - Five distinct high-diversity variation takes ready for SD3.

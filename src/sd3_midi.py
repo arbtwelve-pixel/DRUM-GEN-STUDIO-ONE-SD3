@@ -12,7 +12,7 @@ Pure-Python Standard MIDI File (SMF) writer:
 - Articulation-aware durations (longer cymbals, short hats/ghosts)
 - Note-type aware jitter and refined punch for SD3 metal kits
 - Tighter ghost note velocities and more controlled humanization for metal tightness
-- Even punchier kick/snare curves, tighter durations, reduced accent jitter for authentic metal feel
+- Nuanced punchy kick/snare curves, tighter durations, reduced accent jitter for authentic metal feel
 """
 from __future__ import annotations
 from typing import Dict, List, Optional
@@ -45,9 +45,9 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         base_vel = int(e["velocity"])
         note = int(e["note"])
         # Tighter jitter on strong accents / kicks / snares for metal feel; slight on ghosts/hats
-        if note in (36, 38) or base_vel > 112:
+        if note in (36, 38) or base_vel > 110:
             jitter_range = 0  # locked accents for metal tightness
-        elif note in (37, 42, 46) or base_vel < 70:
+        elif note in (37, 42, 46) or base_vel < 68:
             jitter_range = 2
         else:
             jitter_range = 1
@@ -55,38 +55,39 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
         vel = base_vel
         # Authentic metal velocity curve for SD3: punchier kick/snare, tighter ghosts, controlled cymbals
-        if note == 36 and vel > 90:  # kick punch
-            vel = min(127, int(vel * 1.48 + 22))  # punchier controlled for SD3 metal
-        elif note == 38 and vel > 85:  # snare crack
-            vel = min(127, int(vel * 1.38 + 18))
-        elif note in (49, 52) and vel > 80:  # crash/china
-            vel = min(127, int(vel * 1.25 + 14))
-        elif note in (51, 53) and vel > 70:  # ride/bell
-            vel = min(127, int(vel * 1.15 + 10))
-        elif note == 37 and vel < 65:  # ghost tighter
-            vel = max(1, int(vel * 0.48))
-        elif vel > 115:
-            vel = min(127, int(vel * 1.10 + 8))
-        elif vel > 90:
-            vel = min(127, int(vel * 1.06 + 5))
-        elif vel < 40:
-            vel = max(1, int(vel * 0.42))
+        # Slightly less aggressive to avoid constant 127 clipping while keeping punch
+        if note == 36 and vel > 88:  # kick punch
+            vel = min(127, int(vel * 1.42 + 18))
+        elif note == 38 and vel > 82:  # snare crack
+            vel = min(127, int(vel * 1.32 + 15))
+        elif note in (49, 52) and vel > 78:  # crash/china
+            vel = min(127, int(vel * 1.22 + 12))
+        elif note in (51, 53) and vel > 68:  # ride/bell
+            vel = min(127, int(vel * 1.12 + 8))
+        elif note == 37 and vel < 62:  # ghost tighter
+            vel = max(1, int(vel * 0.45))
+        elif vel > 112:
+            vel = min(127, int(vel * 1.08 + 6))
+        elif vel > 88:
+            vel = min(127, int(vel * 1.05 + 4))
+        elif vel < 38:
+            vel = max(1, int(vel * 0.40))
         # Subtle humanization with slight velocity noise, note-aware
-        noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 110 else rng.randint(-1, 1)
+        noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 108 else rng.randint(-1, 1)
         vel = max(1, min(127, vel + noise))
         dur = float(e.get("duration", 0.04))
         if note in (49, 52):  # crash, china – longer sustain
-            dur = max(dur, 0.50)
+            dur = max(dur, 0.48)
         elif note in (51, 53):  # ride, bell
-            dur = max(dur, 0.40)
+            dur = max(dur, 0.38)
         elif note in (36, 38):  # kick/snare short and punchy but triggerable
-            dur = min(max(dur, 0.0038), 0.010)
+            dur = min(max(dur, 0.0035), 0.009)
         elif note in (37,):  # sidestick/ghost very short
-            dur = min(dur, 0.0009)
+            dur = min(dur, 0.0008)
         elif note in (42, 46):  # hats tight
-            dur = min(dur, 0.0016)
+            dur = min(dur, 0.0014)
         # Slight duration humanization
-        dur *= 0.92 + rng.random() * 0.14
+        dur *= 0.90 + rng.random() * 0.16
         processed.append({
             "time": t_sec,
             "note": note,
@@ -104,6 +105,7 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         if note in active:
             for prev_end in active[note]:
                 if prev_end > start_tick:
+                    # Force earlier note-off to avoid stuck notes
                     tick_events.append((max(0, start_tick - 1), 0, note, 0))
             active[note] = []
         tick_events.append((start_tick, 1, note, e["velocity"]))
