@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v25 - latest)
-- Beat tracker: multi-band novelty with stronger low/high weights (0.32/0.48) for denser chug/attack, tighter density-aware half/double thresholds, stronger odd-meter bias (1.55+), higher-resolution coarse-to-fine phase search (48/40 steps), improved scoring and confidence for better prog time-signature detection on extreme odds.
-- Drum generator: expanded style pool and themes (immutable, 10k_days, vildhjarta, hlb, monuments, after_the_burial, car_bomb_clock, dillinger_poly_odd, polyphia_prog and more), denser polymetric/clockworks layers with better off-group placement, higher variation diversity via additional thematic seeds while preserving group-locked accents and phrase fills.
-- SD3 MIDI: refined velocity curves (kick 1.38+16, snare 1.28+14) for punchier hard-layer bias with reduced clipping risk, tighter accent-locked jitter, improved soft-ghost separation, controlled durations and note-off collision handling for more authentic SD3 metal kit triggering.
+## Refinements (v26 - latest)
+- Beat tracker: multi-band novelty with refined low/high weights (0.32/0.48) for denser chug/attack, tighter density-aware half/double thresholds, stronger odd-meter bias (1.55+ with classic odds boost), higher-resolution coarse-to-fine phase search (48/40 steps), improved scoring and confidence for better prog time-signature detection on extreme odds.
+- Drum generator: expanded style pool and themes (vildhjarta_thall, hlb_poly, monuments_odd, after_the_burial_poly, car_bomb_clock, dillinger_poly_odd, polyphia_prog, tesseract_alters, animals_weightless, meshuggah_immutable and more), denser polymetric/clockworks layers with better off-group placement, higher variation diversity via stronger density/ghost modulation and style cycling while preserving group-locked accents and phrase fills.
+- SD3 MIDI: refined velocity curves (kick 1.42+18, snare 1.32+16) for punchier hard-layer bias with reduced clipping risk, tighter accent-locked jitter, improved soft-ghost separation, controlled durations and note-off collision handling for more authentic SD3 metal kit triggering.
 - Five distinct high-diversity variation takes ready for SD3.
