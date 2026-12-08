@@ -30,16 +30,20 @@ RIDE2 = 59  # alternate ride
 STYLES = [
     "meshuggah_chug", "meshuggah_polymetric", "meshuggah_13", "meshuggah_open_poly", "meshuggah_4over3",
     "meshuggah_chug_poly", "meshuggah_odd_lock", "meshuggah_heavy_poly", "meshuggah_13style", "meshuggah_nyquist",
-    "meshuggah_bleed", "tool_ghost_heavy", "tool_backbeat_odd", "tool_ride_ghost", "tool_odd_backbeat", "tool_polymetric",
-    "tool_odd_ghost", "tool_ghost_cascade", "tool_odd_fill", "tool_lateralus", "djent_chug", "djent_poly", "djent_syncopated",
-    "djent_open", "djent_13", "djent_ghost_poly", "djent_periphery", "periphery_ride", "periphery_china", "periphery_ghost",
-    "periphery_poly", "periphery_odd", "periphery_tesseract", "blast_groove", "blast_half", "blast_to_groove", "blast_double",
-    "blast_odd", "double_bass_china", "double_bass_ride", "double_kick_poly", "double_bass_odd",
-    "double_bass_poly", "math_rock", "math_poly", "math_odd_fill", "math_rock_fill", "math_rock_odd",
-    "cascade_ghost", "open_hat_poly", "ghost_tom_cascade", "ghost_cascade", "cascade_poly",
-    "open_hat_ghost", "open_hat_prog", "china_ride_blast", "fill_heavy", "polymetric_overlay",
-    "ride_bell_prog", "ride_china_prog", "snare_ghost_odd", "kick_snare_lock", "open_close_hat",
-    "floor_accent", "cascade_open", "math_odd_prog", "animals_poly", "tesseract_odd", "meshuggah_obzen",
+    "meshuggah_bleed", "meshuggah_clockworks", "meshuggah_rational", "meshuggah_obzen", "meshuggah_catch33",
+    "tool_ghost_heavy", "tool_backbeat_odd", "tool_ride_ghost", "tool_odd_backbeat", "tool_polymetric",
+    "tool_odd_ghost", "tool_ghost_cascade", "tool_odd_fill", "tool_lateralus", "tool_schism", "tool_fear",
+    "djent_chug", "djent_poly", "djent_syncopated", "djent_open", "djent_13", "djent_ghost_poly",
+    "djent_periphery", "periphery_ride", "periphery_china", "periphery_ghost", "periphery_poly",
+    "periphery_odd", "periphery_tesseract", "periphery_reptile", "blast_groove", "blast_half",
+    "blast_to_groove", "blast_double", "blast_odd", "double_bass_china", "double_bass_ride",
+    "double_kick_poly", "double_bass_odd", "double_bass_poly", "math_rock", "math_poly",
+    "math_odd_fill", "math_rock_fill", "math_rock_odd", "cascade_ghost", "open_hat_poly",
+    "ghost_tom_cascade", "ghost_cascade", "cascade_poly", "open_hat_ghost", "open_hat_prog",
+    "china_ride_blast", "fill_heavy", "polymetric_overlay", "ride_bell_prog", "ride_china_prog",
+    "snare_ghost_odd", "kick_snare_lock", "open_close_hat", "floor_accent", "cascade_open",
+    "math_odd_prog", "animals_poly", "animals_as_leaders", "tesseract_odd", "tesseract_one",
+    "polyphia_odd", "plini_prog", "intervals_odd", "car_bomb_poly", "the_dillinger_escape_plan",
 ]
 
 
@@ -214,6 +218,17 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         ("periphery_tesseract", 0.87, 0.58),
         ("djent_periphery", 1.18, 0.32),
         ("meshuggah_bleed", 1.33, 0.16),
+        ("meshuggah_clockworks", 1.45, 0.10),
+        ("meshuggah_rational", 1.36, 0.14),
+        ("tool_schism", 0.64, 0.96),
+        ("periphery_reptile", 0.92, 0.50),
+        ("tesseract_one", 0.88, 0.58),
+        ("animals_as_leaders", 1.12, 0.38),
+        ("car_bomb_poly", 1.40, 0.12),
+        ("the_dillinger_escape_plan", 1.25, 0.22),
+        ("polyphia_odd", 0.75, 0.70),
+        ("plini_prog", 0.70, 0.65),
+        ("intervals_odd", 0.82, 0.60),
     ]
 
     for i in range(n):
