@@ -59,7 +59,7 @@ def _novelty(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray, float]
         if prev_spec is not None:
             flux = np.maximum(0, np.array(band_e) - prev_spec)
             # Stronger high + low for chug/attack
-            w = np.array([0.32, 0.22, 0.28, 0.52, 0.48])
+            w = np.array([0.35, 0.20, 0.25, 0.55, 0.50])
             fluxes.append(np.dot(flux, w))
         else:
             fluxes.append(0.0)
@@ -117,13 +117,13 @@ def _estimate_tempo(onsets: np.ndarray, novelty: np.ndarray = None, frame_dt: fl
         bpm = 0.58 * bpm + 0.42 * bpm_med
     # Density-aware half/double for metal (chugs often dense) + soft metal-range bias
     density = len(onsets) / max(1e-3, onsets[-1] - onsets[0])
-    if bpm < 100 and density > 2.2:
+    if bpm < 95 and density > 2.0:
         bpm *= 2
-    if bpm > 205:
+    if bpm > 210:
         bpm /= 2
     # Soft preference for common metal range + slight autocorrelation nudge
-    if 90 < bpm < 190:
-        bpm = bpm * 0.94 + 145 * 0.06
+    if 85 < bpm < 195:
+        bpm = bpm * 0.92 + 148 * 0.08
     bpm = float(np.clip(bpm, 60, 230))
     return bpm
 
@@ -148,25 +148,25 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: floa
         # Distance to nearest unit boundary
         dists = [abs(pos_in_bar - k * unit) for k in range(num)]
         dist = min(dists) if dists else unit
-        base_sc = np.exp(-dist / (unit * 0.12))
+        base_sc = np.exp(-dist / (unit * 0.10))
         # Grouping bonus
         if group_starts:
             gdist = min(abs(pos_in_bar - gs) for gs in group_starts)
-            group_bonus = np.exp(-gdist / (unit * 0.15))
-            base_sc = 0.62 * base_sc + 0.38 * group_bonus
+            group_bonus = np.exp(-gdist / (unit * 0.12))
+            base_sc = 0.55 * base_sc + 0.45 * group_bonus
         scores.append(base_sc)
     base = float(np.mean(scores)) if scores else 0.0
-    # Stronger odd-meter bias for prog with multi-grouping awareness
+    # Stronger odd-meter bias for prog with multi-grouping awareness, capped
     odd_bias = 1.0
     if num % 2 == 1 and num > 4:
-        odd_bias = 1.55 + 0.045 * min(num, 40)
+        odd_bias = 1.48 + 0.035 * min(num, 35)
     if den in (8, 16):
-        odd_bias *= 1.28
-    if num in (5, 7, 11, 13, 17, 19):
-        odd_bias *= 1.08  # extra for classic prog odds
+        odd_bias *= 1.32
+    if num in (5, 7, 11, 13, 17, 19, 23):
+        odd_bias *= 1.12  # extra for classic prog odds
     # Length normalization + slight density bonus
-    dens_bonus = 1.0 + 0.10 * min(1.0, len(onsets) / 30.0)
-    return base * odd_bias * (0.70 + 0.30 * min(1.0, len(onsets) / 35.0)) * dens_bonus
+    dens_bonus = 1.0 + 0.12 * min(1.0, len(onsets) / 28.0)
+    return base * odd_bias * (0.65 + 0.35 * min(1.0, len(onsets) / 32.0)) * dens_bonus
 
 
 def _suggest_groupings(num: int, den: int) -> List[List[int]]:
@@ -259,7 +259,7 @@ def analyze(path: str) -> Dict:
     for num, den in candidates:
         groups_list = _suggest_groupings(num, den)
         for provisional in groups_list[:4]:  # top few groupings
-            for phase in np.linspace(0, beat_dur * 0.5, 48):
+            for phase in np.linspace(0, beat_dur * 0.5, 64):
                 sc = _score_meter(onsets, bpm, num, den, phase, provisional)
                 if sc > best_score:
                     best_score = sc
@@ -269,8 +269,8 @@ def analyze(path: str) -> Dict:
     # Fine refine around best
     num, den = best_meter
     groups_list = _suggest_groupings(num, den)
-    for provisional in groups_list[:3]:
-        for phase in np.linspace(best_phase - beat_dur * 0.06, best_phase + beat_dur * 0.06, 40):
+    for provisional in groups_list[:4]:
+        for phase in np.linspace(best_phase - beat_dur * 0.05, best_phase + beat_dur * 0.05, 50):
             sc = _score_meter(onsets, bpm, num, den, phase, provisional)
             if sc > best_score:
                 best_score = sc

@@ -58,21 +58,21 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         # Authentic metal velocity curve for SD3: punchier kick/snare (hard layer bias), tighter ghosts, controlled cymbals
         # Tuned for better hard/med/soft separation, reduced clipping risk, accent-locked
         if note == 36 and vel > 90:  # kick punch → hard
-            vel = min(127, int(vel * 1.42 + 18))
+            vel = min(127, int(vel * 1.38 + 15))
         elif note == 38 and vel > 84:  # snare crack → hard
-            vel = min(127, int(vel * 1.32 + 16))
+            vel = min(127, int(vel * 1.28 + 14))
         elif note in (49, 52) and vel > 80:  # crash/china
-            vel = min(127, int(vel * 1.20 + 12))
+            vel = min(127, int(vel * 1.18 + 10))
         elif note in (51, 53) and vel > 70:  # ride/bell
-            vel = min(127, int(vel * 1.12 + 8))
+            vel = min(127, int(vel * 1.10 + 6))
         elif note == 37 and vel < 60:  # ghost tighter → soft
-            vel = max(1, int(vel * 0.32))
-        elif vel > 115:
-            vel = min(127, int(vel * 1.01 + 1))
-        elif vel > 90:
-            vel = min(127, int(vel * 1.01 + 1))
-        elif vel < 40:
             vel = max(1, int(vel * 0.28))
+        elif vel > 115:
+            vel = min(127, int(vel * 1.005 + 1))
+        elif vel > 90:
+            vel = min(127, int(vel * 1.005 + 1))
+        elif vel < 40:
+            vel = max(1, int(vel * 0.25))
         # Subtle note-aware velocity humanization
         noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 108 else rng.randint(-1, 1)
         vel = max(1, min(127, vel + noise))
@@ -82,11 +82,11 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         elif note in (51, 53):  # ride, bell
             dur = max(dur, 0.38)
         if note in (36, 38):  # kick/snare short and punchy but triggerable
-            dur = min(max(dur, 0.003), 0.008)
+            dur = min(max(dur, 0.002), 0.007)
         elif note in (37,):  # sidestick/ghost very short
-            dur = min(dur, 0.0005)
+            dur = min(dur, 0.0004)
         elif note in (42, 46):  # hats tight
-            dur = min(dur, 0.0008)
+            dur = min(dur, 0.0007)
         # Slight duration humanization
         dur *= 0.85 + rng.random() * 0.22
         processed.append({

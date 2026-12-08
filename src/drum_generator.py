@@ -50,6 +50,9 @@ STYLES = [
     "cascade_poly_odd", "open_hat_china", "blast_ghost_poly", "double_bass_nyquist", "ride_poly_odd",
     "vildhjarta_thall", "hlb_poly", "monuments_odd", "after_the_burial_poly", "car_bomb_clock",
     "dillinger_poly_odd", "polyphia_prog", "tesseract_alters", "animals_weightless", "meshuggah_immutable",
+    "btbam_odd", "protest_the_hero", "the_contortionist", "veil_of_maya", "chimp_spanner",
+    "cloudkicker_poly", "scale_the_summit", "between_the_buried", "the_faceless", "born_of_osiris",
+    "periphery_reptile_odd", "animals_weightless_poly", "meshuggah_catch33_lock", "tool_lateralus_odd",
 ]
 
 
@@ -279,6 +282,20 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         ("tesseract_alters", 0.80, 0.58),
         ("animals_weightless", 1.12, 0.35),
         ("meshuggah_immutable", 1.48, 0.06),
+        ("btbam_odd", 1.18, 0.28),
+        ("protest_the_hero", 0.85, 0.48),
+        ("the_contortionist", 0.78, 0.55),
+        ("veil_of_maya", 1.25, 0.22),
+        ("chimp_spanner", 0.92, 0.40),
+        ("cloudkicker_poly", 1.10, 0.35),
+        ("scale_the_summit", 0.70, 0.65),
+        ("between_the_buried", 1.32, 0.16),
+        ("the_faceless", 1.20, 0.24),
+        ("born_of_osiris", 1.15, 0.30),
+        ("periphery_reptile_odd", 0.88, 0.52),
+        ("animals_weightless_poly", 1.05, 0.38),
+        ("meshuggah_catch33_lock", 1.42, 0.09),
+        ("tool_lateralus_odd", 0.66, 0.92),
     ]
 
     for i in range(n):
@@ -291,12 +308,12 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         all_events = []
         for b in range(bars):
             # Stronger density envelope and ghost modulation for higher diversity
-            bar_dens = dens * (0.35 + 0.95 * math.sin(b * 0.68 + i * 0.48))
-            bar_ghost = ghost * (0.20 + 1.35 * take_rng.random())
+            bar_dens = dens * (0.30 + 1.05 * math.sin(b * 0.72 + i * 0.55))
+            bar_ghost = ghost * (0.15 + 1.45 * take_rng.random())
             # Higher style cycling chance for diversity while preserving theme
-            bar_style = style if take_rng.random() < 0.30 else take_rng.choice(style_pool)
+            bar_style = style if take_rng.random() < 0.25 else take_rng.choice(style_pool)
             # Occasional fill emphasis every 4 bars or randomly
-            if b % 4 == 3 or take_rng.random() < 0.16:
+            if b % 4 == 3 or take_rng.random() < 0.18:
                 bar_style = bar_style + "_fill" if "fill" not in bar_style else bar_style
             bar_events = _make_pattern(bar_style, groups, bar_dur, num, den, take_rng, bar_dens, bar_ghost)
             for e in bar_events:
