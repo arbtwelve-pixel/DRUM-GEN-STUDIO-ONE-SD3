@@ -46,9 +46,9 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         base_vel = int(e["velocity"])
         note = int(e["note"])
         # Near-zero jitter on strong accents / kicks / snares for metal tightness; subtle on ghosts/hats
-        if note in (36, 38) or base_vel > 110:
+        if note in (36, 38) or base_vel > 112:
             jitter_range = 0
-        elif note in (37, 42, 46) or base_vel < 50:
+        elif note in (37, 42, 46) or base_vel < 48:
             jitter_range = 1
         else:
             jitter_range = 0
@@ -56,23 +56,23 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
         vel = base_vel
         # Authentic metal velocity curve for SD3: punchier kick/snare (hard layer bias), tighter ghosts, controlled cymbals
-        # Tuned for better hard/med/soft separation and reduced constant 127
-        if note == 36 and vel > 88:  # kick punch → hard
-            vel = min(127, int(vel * 1.42 + 18))
-        elif note == 38 and vel > 82:  # snare crack → hard
-            vel = min(127, int(vel * 1.32 + 16))
-        elif note in (49, 52) and vel > 78:  # crash/china
-            vel = min(127, int(vel * 1.20 + 12))
-        elif note in (51, 53) and vel > 68:  # ride/bell
-            vel = min(127, int(vel * 1.12 + 8))
-        elif note == 37 and vel < 58:  # ghost tighter → soft
-            vel = max(1, int(vel * 0.38))
-        elif vel > 112:
-            vel = min(127, int(vel * 1.04 + 4))
-        elif vel > 88:
-            vel = min(127, int(vel * 1.03 + 2))
-        elif vel < 38:
+        # Tuned for better hard/med/soft separation, reduced clipping risk, accent-locked
+        if note == 36 and vel > 90:  # kick punch → hard
+            vel = min(127, int(vel * 1.38 + 16))
+        elif note == 38 and vel > 84:  # snare crack → hard
+            vel = min(127, int(vel * 1.28 + 14))
+        elif note in (49, 52) and vel > 80:  # crash/china
+            vel = min(127, int(vel * 1.18 + 10))
+        elif note in (51, 53) and vel > 70:  # ride/bell
+            vel = min(127, int(vel * 1.10 + 6))
+        elif note == 37 and vel < 60:  # ghost tighter → soft
             vel = max(1, int(vel * 0.35))
+        elif vel > 115:
+            vel = min(127, int(vel * 1.02 + 2))
+        elif vel > 90:
+            vel = min(127, int(vel * 1.02 + 1))
+        elif vel < 40:
+            vel = max(1, int(vel * 0.32))
         # Subtle note-aware velocity humanization
         noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 108 else rng.randint(-1, 1)
         vel = max(1, min(127, vel + noise))
