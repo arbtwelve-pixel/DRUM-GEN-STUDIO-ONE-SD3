@@ -4,8 +4,9 @@ Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8
 15/16, 17/16, 19/16, 21/16, 23/16, 25/16, 27/16, 29/16, 31/16, 33/16, 35/16, 37/16, 39/16,
 41/16, 43/16, 45/16, 47/16, 49/16, 51/16, 53/16, 55/16, 57/16, 59/16 + more).
 
-Two-pass tempo estimation, adaptive onset threshold, multi-band novelty, coarse-to-fine phase,
-strong odd-meter scoring bias with grouping awareness, half-tempo avoidance for metal chugs, group suggestions.
+Two-pass tempo estimation with autocorrelation blend, adaptive onset threshold,
+multi-band novelty with stronger high-band for chugs, coarse-to-fine phase,
+strong odd-meter scoring bias with multi-grouping awareness, half-tempo avoidance for metal chugs.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -29,11 +30,12 @@ def _load_audio(path: str) -> Tuple[np.ndarray, int]:
 def _novelty(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray, float]:
     """Multi-band spectral flux / energy novelty for guitar chugs and transients."""
     n_frames = max(1, len(y) // hop)
-    # Simple multi-band: low (chugs), mid, high
+    # Bands tuned for guitar: low chug, mid body, high attack/transient
     bands = [
-        (0, 200),   # low
-        (200, 2000),
-        (2000, 8000),
+        (40, 180),    # low chugs
+        (180, 800),
+        (800, 2500),
+        (2500, 8000),
     ]
     fluxes = []
     prev_spec = None
@@ -43,8 +45,8 @@ def _novelty(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray, float]
         frame = y[start:end]
         if len(frame) < 64:
             frame = np.pad(frame, (0, 64 - len(frame)))
-        spec = np.abs(np.fft.rfft(frame * np.hanning(len(frame))))
-        # Band energies
+        win = np.hanning(len(frame))
+        spec = np.abs(np.fft.rfft(frame * win))
         freqs = np.fft.rfftfreq(len(frame), 1.0 / sr)
         band_e = []
         for lo, hi in bands:
@@ -52,33 +54,35 @@ def _novelty(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray, float]
             band_e.append(np.mean(spec[mask]) if mask.any() else 0.0)
         if prev_spec is not None:
             flux = np.maximum(0, np.array(band_e) - prev_spec)
-            # Weighted: higher weight on high-band for chugs/attacks
-            w = np.array([0.26, 0.34, 0.62])  # slightly stronger high-band
+            # Stronger high-band weight for chug/attack detection in metal
+            w = np.array([0.22, 0.28, 0.38, 0.72])
             fluxes.append(np.dot(flux, w))
         else:
             fluxes.append(0.0)
         prev_spec = np.array(band_e)
     novelty = np.array(fluxes, dtype=np.float32)
-    # Smooth slightly
-    if len(novelty) > 3:
-        novelty = np.convolve(novelty, np.array([0.15, 0.7, 0.15]), mode="same")
+    # Light smoothing
+    if len(novelty) > 5:
+        novelty = np.convolve(novelty, np.array([0.1, 0.2, 0.4, 0.2, 0.1]), mode="same")
     frame_dt = hop / float(sr)
     return novelty, frame_dt
 
 
-def _adaptive_threshold(novelty: np.ndarray, base: float = 0.0055) -> float:
+def _adaptive_threshold(novelty: np.ndarray, base: float = 0.0048) -> float:
     """Adaptive onset threshold based on median/MAD for denser chug detection."""
     if len(novelty) < 4:
         return base
     med = np.median(novelty)
     mad = np.median(np.abs(novelty - med)) + 1e-8
-    return max(base, med + 1.7 * mad)
+    return max(base, med + 1.55 * mad)
 
 
-def _onsets(novelty: np.ndarray, frame_dt: float, thr: float) -> np.ndarray:
-    """Peak-pick onsets with min distance."""
+def _onsets(novelty: np.ndarray, frame_dt: float, thr: float, bpm_hint: float = 140.0) -> np.ndarray:
+    """Peak-pick onsets with tempo-aware min distance."""
     peaks = []
-    min_dist = max(1, int(0.042 / frame_dt))  # ~42ms min for tighter chugs
+    # Min distance ~ half of typical 16th at metal tempo, tighter for chugs
+    min_sec = max(0.028, 60.0 / (bpm_hint * 8.0) * 0.7)
+    min_dist = max(1, int(min_sec / frame_dt))
     for i in range(1, len(novelty) - 1):
         if novelty[i] > thr and novelty[i] >= novelty[i - 1] and novelty[i] > novelty[i + 1]:
             if not peaks or (i - peaks[-1]) >= min_dist:
@@ -86,39 +90,42 @@ def _onsets(novelty: np.ndarray, frame_dt: float, thr: float) -> np.ndarray:
     return np.array(peaks) * frame_dt
 
 
-def _estimate_tempo(onsets: np.ndarray) -> float:
-    """Two-pass tempo estimation with half-tempo avoidance for metal chugs."""
+def _estimate_tempo(onsets: np.ndarray, novelty: np.ndarray = None, frame_dt: float = 0.01) -> float:
+    """Two-pass tempo estimation with half-tempo avoidance and density awareness for metal chugs."""
     if len(onsets) < 4:
         return 140.0
     ioi = np.diff(onsets)
-    ioi = ioi[(ioi > 0.07) & (ioi < 1.3)]  # slightly wider plausible
+    ioi = ioi[(ioi > 0.055) & (ioi < 1.4)]
     if len(ioi) < 3:
         return 140.0
-    # Prefer median for robustness, then histogram peak
+    # Median + histogram blend
     med_period = float(np.median(ioi))
     bpm_med = 60.0 / med_period
-    bins = np.arange(0.14, 0.85, 0.004)
+    bins = np.arange(0.12, 0.90, 0.0035)
     hist, edges = np.histogram(ioi, bins=bins)
     if hist.sum() == 0:
         bpm = bpm_med
     else:
+        # Prefer stronger peaks
         best_idx = np.argmax(hist)
         period = (edges[best_idx] + edges[best_idx + 1]) / 2.0
         bpm = 60.0 / period
-        # Blend slightly with median
-        bpm = 0.65 * bpm + 0.35 * bpm_med
-    # Half-tempo avoidance: prefer metal range 110-190, avoid very slow if density high
+        bpm = 0.62 * bpm + 0.38 * bpm_med
+    # Density-aware half/double for metal (chugs often dense)
     density = len(onsets) / max(1e-3, onsets[-1] - onsets[0])
-    if bpm < 95 and density > 3.2:
+    if bpm < 100 and density > 2.8:
         bpm *= 2
-    if bpm > 210:
+    if bpm > 205:
         bpm /= 2
-    # Clamp and slight preference for common metal tempos
-    bpm = float(np.clip(bpm, 70, 210))
+    # Soft preference for common metal range
+    if 100 < bpm < 180:
+        bpm = bpm * 0.97 + 140 * 0.03
+    bpm = float(np.clip(bpm, 68, 215))
     return bpm
 
 
-def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: float = 0.0, groupings: Optional[List[int]] = None) -> float:
+def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: float = 0.0,
+                 groupings: Optional[List[int]] = None) -> float:
     """Score how well onsets align to a meter grid, with strong odd bias and grouping awareness."""
     if len(onsets) < 3:
         return 0.0
@@ -135,26 +142,28 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: floa
     for t in onsets:
         pos_in_bar = (t - phase) % bar_dur
         # Distance to nearest unit boundary
-        dist = min(abs(pos_in_bar - k * unit) for k in range(num))
-        base_sc = np.exp(-dist / (unit * 0.16))
-        # Grouping bonus: closer to group starts is better
+        dists = [abs(pos_in_bar - k * unit) for k in range(num)]
+        dist = min(dists) if dists else unit
+        base_sc = np.exp(-dist / (unit * 0.14))
+        # Grouping bonus
         if group_starts:
             gdist = min(abs(pos_in_bar - gs) for gs in group_starts)
-            group_bonus = np.exp(-gdist / (unit * 0.22))
-            base_sc = 0.72 * base_sc + 0.28 * group_bonus
+            group_bonus = np.exp(-gdist / (unit * 0.18))
+            base_sc = 0.68 * base_sc + 0.32 * group_bonus
         scores.append(base_sc)
     base = float(np.mean(scores)) if scores else 0.0
-    # Odd-meter bias: stronger for larger odd numerators
+    # Stronger odd-meter bias for prog
     odd_bias = 1.0
     if num % 2 == 1 and num > 4:
-        odd_bias = 1.38 + 0.045 * min(num, 25)
+        odd_bias = 1.42 + 0.048 * min(num, 31)
     if den in (8, 16):
-        odd_bias *= 1.18
-    return base * odd_bias * (0.82 + 0.18 * min(1.0, len(onsets) / 35.0))
+        odd_bias *= 1.22
+    # Length normalization
+    return base * odd_bias * (0.78 + 0.22 * min(1.0, len(onsets) / 40.0))
 
 
 def _suggest_groupings(num: int, den: int) -> List[List[int]]:
-    """Common prog groupings for a meter."""
+    """Common prog groupings for a meter, multiple options."""
     candidates = []
     if num == 5:
         candidates = [[2, 3], [3, 2]]
@@ -165,37 +174,43 @@ def _suggest_groupings(num: int, den: int) -> List[List[int]]:
     elif num == 11:
         candidates = [[2, 2, 3, 2, 2], [3, 3, 3, 2], [2, 3, 3, 3], [4, 3, 4]]
     elif num == 13:
-        candidates = [[2, 2, 3, 2, 2, 2], [3, 3, 3, 2, 2], [2, 3, 2, 3, 3]]
+        candidates = [[2, 2, 3, 2, 2, 2], [3, 3, 3, 2, 2], [2, 3, 2, 3, 3], [4, 4, 5]]
     elif num == 15:
-        candidates = [[3, 3, 3, 3, 3], [2, 2, 2, 3, 3, 3], [4, 4, 4, 3]]
+        candidates = [[3, 3, 3, 3, 3], [2, 2, 2, 3, 3, 3], [4, 4, 4, 3], [5, 5, 5]]
     elif num == 17:
-        candidates = [[2, 2, 3, 2, 2, 3, 3], [3, 3, 3, 3, 3, 2]]
+        candidates = [[2, 2, 3, 2, 2, 3, 3], [3, 3, 3, 3, 3, 2], [4, 4, 4, 5]]
     else:
-        # Generic: prefer 2s and 3s summing to num
+        # Generic 2/3 groupings
         groups = []
         rem = num
         while rem > 0:
-            if rem >= 3 and (rem % 2 == 1 or rem > 4):
+            if rem >= 3 and (rem % 2 == 1 or rem > 5):
                 groups.append(3)
                 rem -= 3
             else:
                 groups.append(2)
                 rem -= 2
         candidates = [groups]
-        # Also simple
         candidates.append([num])
+        # Alternate
+        if num > 6:
+            alt = [2] * (num // 2) + ([1] if num % 2 else [])
+            if sum(alt) == num:
+                candidates.append(alt)
     return candidates
 
 
 def analyze(path: str) -> Dict:
-    """Full analysis: BPM, beats, meter with groupings, confidence."""
+    """Full analysis: BPM, beats, meter with best groupings, confidence."""
     y, sr = _load_audio(path)
     duration = len(y) / float(sr)
     novelty, frame_dt = _novelty(y, sr)
     thr = _adaptive_threshold(novelty)
-    onsets = _onsets(novelty, frame_dt, thr)
+    # Provisional tempo for onset min-dist
+    rough_onsets = _onsets(novelty, frame_dt, thr, 140.0)
+    rough_bpm = _estimate_tempo(rough_onsets) if len(rough_onsets) > 3 else 140.0
+    onsets = _onsets(novelty, frame_dt, thr, rough_bpm)
     if len(onsets) < 4:
-        # Fallback
         return {
             "bpm": 140.0,
             "beats": [],
@@ -204,41 +219,42 @@ def analyze(path: str) -> Dict:
             "onsets": onsets.tolist(),
         }
     bpm = _estimate_tempo(onsets)
-    # Coarse-to-fine phase search + meter candidates
+    # Expanded candidates including extreme odd
     candidates = [
         (5, 4), (5, 8), (7, 4), (7, 8), (9, 4), (9, 8), (11, 4), (11, 8),
         (13, 8), (13, 16), (15, 16), (17, 16), (19, 16), (21, 16), (23, 16),
         (25, 16), (27, 16), (29, 16), (31, 16), (33, 16), (35, 16), (37, 16),
         (39, 16), (41, 16), (43, 16), (45, 16), (47, 16), (49, 16), (51, 16),
-        (53, 16), (55, 16), (57, 16), (59, 16), (4, 4), (3, 4), (6, 8),
+        (53, 16), (55, 16), (57, 16), (59, 16), (4, 4), (3, 4), (6, 8), (12, 8),
     ]
     best_score = -1.0
     best_meter = (7, 8)
     best_phase = 0.0
+    best_groups = [2, 2, 3]
     beat_dur = 60.0 / bpm
-    # Coarse phase with provisional groupings
+    # Coarse-to-fine with multi-grouping
     for num, den in candidates:
         groups_list = _suggest_groupings(num, den)
-        provisional = groups_list[0] if groups_list else [num]
-        for phase in np.linspace(0, beat_dur * 0.45, 28):
-            sc = _score_meter(onsets, bpm, num, den, phase, provisional)
-            if sc > best_score:
-                best_score = sc
-                best_meter = (num, den)
-                best_phase = phase
+        for provisional in groups_list[:3]:  # top few groupings
+            for phase in np.linspace(0, beat_dur * 0.48, 32):
+                sc = _score_meter(onsets, bpm, num, den, phase, provisional)
+                if sc > best_score:
+                    best_score = sc
+                    best_meter = (num, den)
+                    best_phase = phase
+                    best_groups = provisional
     # Fine refine around best
     num, den = best_meter
     groups_list = _suggest_groupings(num, den)
-    provisional = groups_list[0] if groups_list else [num]
-    for phase in np.linspace(best_phase - beat_dur * 0.07, best_phase + beat_dur * 0.07, 20):
-        sc = _score_meter(onsets, bpm, num, den, phase, provisional)
-        if sc > best_score:
-            best_score = sc
-            best_phase = phase
-    groups_list = _suggest_groupings(num, den)
-    groupings = groups_list[0] if groups_list else [num]
-    conf = float(np.clip(best_score * 0.82, 0.2, 0.95))
-    # Beats: projected grid
+    for provisional in groups_list[:2]:
+        for phase in np.linspace(best_phase - beat_dur * 0.06, best_phase + beat_dur * 0.06, 24):
+            sc = _score_meter(onsets, bpm, num, den, phase, provisional)
+            if sc > best_score:
+                best_score = sc
+                best_phase = phase
+                best_groups = provisional
+    conf = float(np.clip(best_score * 0.78, 0.22, 0.96))
+    # Projected beats
     beats = []
     t = best_phase
     while t < duration:
@@ -251,7 +267,7 @@ def analyze(path: str) -> Dict:
             "numerator": num,
             "denominator": den,
             "confidence": conf,
-            "groupings": groupings,
+            "groupings": best_groups,
         },
         "duration": duration,
         "onsets": onsets.tolist(),

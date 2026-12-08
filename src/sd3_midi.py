@@ -5,14 +5,14 @@ Pure-Python Standard MIDI File (SMF) writer:
 - Channel 10 (index 9) for drums
 - GM drum map notes
 - Note-on / note-off pairs with proper durations
-- Metal-oriented velocity curves (strong accents on group starts, controlled ghosts)
-- Micro-timing humanization (± a few ticks, less on accents/kicks/snares, more on hats/ghosts)
+- Metal-oriented velocity curves (strong accents on group starts, controlled ghosts; mapped toward SD3 hard/med/soft layers)
+- Micro-timing humanization (± a few ticks, near-zero on strong accents/kicks/snares, subtle on hats/ghosts)
 - Same-note collision avoidance (prevents stuck notes)
 - Tempo + time-signature meta events
-- Articulation-aware durations (longer cymbals, short hats/ghosts)
+- Articulation-aware durations (longer cymbals, short punchy kicks/snares, tight ghosts/hats)
 - Note-type aware jitter and refined punch for SD3 metal kits
 - Tighter ghost note velocities and more controlled humanization for metal tightness
-- Nuanced punchy kick/snare curves, tighter durations, reduced accent jitter for authentic metal feel
+- Nuanced punchy kick/snare curves with reduced clipping risk, tighter durations, accent-locked timing
 """
 from __future__ import annotations
 from typing import Dict, List, Optional
@@ -44,50 +44,50 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
     for e in sorted(events, key=lambda x: x["time"]):
         base_vel = int(e["velocity"])
         note = int(e["note"])
-        # Tighter jitter on strong accents / kicks / snares for metal feel; slight on ghosts/hats
-        if note in (36, 38) or base_vel > 110:
-            jitter_range = 0  # locked accents for metal tightness
-        elif note in (37, 42, 46) or base_vel < 68:
-            jitter_range = 2
-        else:
+        # Near-zero jitter on strong accents / kicks / snares for metal tightness; subtle on ghosts/hats
+        if note in (36, 38) or base_vel > 108:
+            jitter_range = 0
+        elif note in (37, 42, 46) or base_vel < 55:
             jitter_range = 1
+        else:
+            jitter_range = 0
         jitter_ticks = rng.randint(-jitter_range, jitter_range)
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
         vel = base_vel
-        # Authentic metal velocity curve for SD3: punchier kick/snare, tighter ghosts, controlled cymbals
-        # Slightly less aggressive to avoid constant 127 clipping while keeping punch
-        if note == 36 and vel > 88:  # kick punch
-            vel = min(127, int(vel * 1.42 + 18))
-        elif note == 38 and vel > 82:  # snare crack
-            vel = min(127, int(vel * 1.32 + 15))
-        elif note in (49, 52) and vel > 78:  # crash/china
-            vel = min(127, int(vel * 1.22 + 12))
-        elif note in (51, 53) and vel > 68:  # ride/bell
-            vel = min(127, int(vel * 1.12 + 8))
-        elif note == 37 and vel < 62:  # ghost tighter
-            vel = max(1, int(vel * 0.45))
-        elif vel > 112:
-            vel = min(127, int(vel * 1.08 + 6))
-        elif vel > 88:
-            vel = min(127, int(vel * 1.05 + 4))
-        elif vel < 38:
-            vel = max(1, int(vel * 0.40))
-        # Subtle humanization with slight velocity noise, note-aware
-        noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 108 else rng.randint(-1, 1)
+        # Authentic metal velocity curve for SD3: punchier kick/snare (hard layer bias), tighter ghosts, controlled cymbals
+        # Tuned to reduce constant 127 while preserving punch and layer separation
+        if note == 36 and vel > 85:  # kick punch → hard
+            vel = min(127, int(vel * 1.38 + 16))
+        elif note == 38 and vel > 80:  # snare crack → hard
+            vel = min(127, int(vel * 1.28 + 14))
+        elif note in (49, 52) and vel > 75:  # crash/china
+            vel = min(127, int(vel * 1.18 + 10))
+        elif note in (51, 53) and vel > 65:  # ride/bell
+            vel = min(127, int(vel * 1.10 + 7))
+        elif note == 37 and vel < 60:  # ghost tighter → soft
+            vel = max(1, int(vel * 0.42))
+        elif vel > 110:
+            vel = min(127, int(vel * 1.06 + 5))
+        elif vel > 85:
+            vel = min(127, int(vel * 1.04 + 3))
+        elif vel < 40:
+            vel = max(1, int(vel * 0.38))
+        # Subtle note-aware velocity humanization
+        noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 105 else rng.randint(-1, 1)
         vel = max(1, min(127, vel + noise))
         dur = float(e.get("duration", 0.04))
         if note in (49, 52):  # crash, china – longer sustain
-            dur = max(dur, 0.48)
+            dur = max(dur, 0.45)
         elif note in (51, 53):  # ride, bell
-            dur = max(dur, 0.38)
+            dur = max(dur, 0.35)
         elif note in (36, 38):  # kick/snare short and punchy but triggerable
-            dur = min(max(dur, 0.0035), 0.009)
+            dur = min(max(dur, 0.003), 0.008)
         elif note in (37,):  # sidestick/ghost very short
-            dur = min(dur, 0.0008)
+            dur = min(dur, 0.0007)
         elif note in (42, 46):  # hats tight
-            dur = min(dur, 0.0014)
+            dur = min(dur, 0.0012)
         # Slight duration humanization
-        dur *= 0.90 + rng.random() * 0.16
+        dur *= 0.88 + rng.random() * 0.18
         processed.append({
             "time": t_sec,
             "note": note,
