@@ -4,7 +4,7 @@ Group-aware, accent-locked patterns supporting Meshuggah chugs (4-over-3, clockw
 Tool ghosts and odd backbeats, djent/polymetric, blasts-to-groove, double-bass, ride/china/bell,
 fills, periphery/tesseract/animals, and expanded style variants.
 Five highly diverse takes per call with thematic consistency, bar-wise density/ghost evolution,
-style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers and style families.
+style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families (gojira, btbam_colors, vildhjarta_masstaden etc.), stronger modulation, and higher cycling rate.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple
@@ -53,6 +53,10 @@ STYLES = [
     "btbam_odd", "protest_the_hero", "the_contortionist", "veil_of_maya", "chimp_spanner",
     "cloudkicker_poly", "scale_the_summit", "between_the_buried", "the_faceless", "born_of_osiris",
     "periphery_reptile_odd", "animals_weightless_poly", "meshuggah_catch33_lock", "tool_lateralus_odd",
+    "gojira_odd", "meshuggah_immutable_poly", "tool_lateralus_ghost", "periphery_marigold_fill",
+    "animals_cascade", "btbam_colors", "protest_fortress", "contortionist_language", "veil_the_common",
+    "chimp_all_roads", "cloudkicker_let_yourself", "scale_summit_prog", "faceless_planetary",
+    "osiris_the_discovery", "vildhjarta_masstaden", "monuments_gnosis", "hlb_the_great",
 ]
 
 
@@ -296,24 +300,41 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         ("animals_weightless_poly", 1.05, 0.38),
         ("meshuggah_catch33_lock", 1.42, 0.09),
         ("tool_lateralus_odd", 0.66, 0.92),
+        ("gojira_odd", 1.22, 0.20),
+        ("meshuggah_immutable_poly", 1.50, 0.05),
+        ("tool_lateralus_ghost", 0.58, 0.99),
+        ("periphery_marigold_fill", 0.90, 0.48),
+        ("animals_cascade", 1.08, 0.40),
+        ("btbam_colors", 1.16, 0.30),
+        ("protest_fortress", 0.82, 0.52),
+        ("contortionist_language", 0.75, 0.58),
+        ("veil_the_common", 1.28, 0.18),
+        ("chimp_all_roads", 0.95, 0.38),
+        ("cloudkicker_let_yourself", 1.05, 0.42),
+        ("scale_summit_prog", 0.68, 0.68),
+        ("faceless_planetary", 1.24, 0.22),
+        ("osiris_the_discovery", 1.18, 0.28),
+        ("vildhjarta_masstaden", 1.32, 0.14),
+        ("monuments_gnosis", 1.12, 0.35),
+        ("hlb_the_great", 1.26, 0.16),
     ]
 
     for i in range(n):
         theme_style, base_dens, base_ghost = themes[i % len(themes)]
-        dens = base_dens * rng_base.uniform(0.50, 1.55)
-        ghost = base_ghost * rng_base.uniform(0.35, 1.70)
-        style = theme_style if rng_base.random() < 0.65 else rng_base.choice(style_pool)
+        dens = base_dens * rng_base.uniform(0.45, 1.65)
+        ghost = base_ghost * rng_base.uniform(0.30, 1.80)
+        style = theme_style if rng_base.random() < 0.58 else rng_base.choice(style_pool)
         take_rng = random.Random(rng_base.randint(0, 10**9))
 
         all_events = []
         for b in range(bars):
             # Stronger density envelope and ghost modulation for higher diversity
-            bar_dens = dens * (0.30 + 1.05 * math.sin(b * 0.72 + i * 0.55))
-            bar_ghost = ghost * (0.15 + 1.45 * take_rng.random())
+            bar_dens = dens * (0.25 + 1.20 * math.sin(b * 0.68 + i * 0.62))
+            bar_ghost = ghost * (0.10 + 1.55 * take_rng.random())
             # Higher style cycling chance for diversity while preserving theme
-            bar_style = style if take_rng.random() < 0.25 else take_rng.choice(style_pool)
+            bar_style = style if take_rng.random() < 0.18 else take_rng.choice(style_pool)
             # Occasional fill emphasis every 4 bars or randomly
-            if b % 4 == 3 or take_rng.random() < 0.18:
+            if b % 4 == 3 or take_rng.random() < 0.22:
                 bar_style = bar_style + "_fill" if "fill" not in bar_style else bar_style
             bar_events = _make_pattern(bar_style, groups, bar_dur, num, den, take_rng, bar_dens, bar_ghost)
             for e in bar_events:
