@@ -5,7 +5,7 @@ Studio One extension prototype: guitar audio in → beat-tracked odd-time prog/m
 Generates five distinct variation takes.
 
 ## Features
-- Onset-based beat tracker with refined odd-time / prog time-signature detection (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8, 13/8, 13/16, 15/16, 17/16, 19/16, 21/16, 23/16, 25/16, 27/16, 29/16, 31/16, 33/16, 35/16, 37/16, 39/16, 41/16, 43/16, 45/16, 47/16, 49/16, 51/16, 53/16, 55/16, 57/16, 59/16 etc. + common groupings)
+- Onset-based beat tracker with refined odd-time / prog time-signature detection (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8, 13/8, 13/16, 15/16, 17/16, 19/16, 21/16, 23/16, 25/16, 27/16, 29/16, 31/16, 33/16, 35/16, 37/16, 39/16, 41/16, 43/16, 45/16, 47/16, 49/16, 51/16, 53/16, 55/16, 57/16, 59/16, 61/16 etc. + common groupings)
 - Authentic SD3 MIDI output (GM drum map, channel 10, proper note-on/off, velocity curves tuned for metal punch and SD3 layer bias, micro-timing with accent-locked jitter, same-note collision handling, time-signature meta, track name)
 - High variation diversity: Meshuggah-style chugs (incl. 4-over-3 / 13-style / polymetric / clockworks / rational / nyquist / immutable / extreme), Tool-like odd backbeats and ghost-heavy, djent/polymetric, blasts-to-groove, ghost notes, fills, double-bass, ride/china/bell patterns, plus periphery, cascade, open-hat prog, tesseract, animals, car bomb, dillinger, vildhjarta, hlb, monuments and more (250+ styles)
 - Correct bar length for any numerator/denominator
@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v32 - latest)
-- Beat tracker: further refined multi-band novelty weights (0.62/0.10/0.14/0.82/0.78) and adaptive threshold (base 0.0025, MAD 1.55) for denser chug/attack, tighter min-distance (0.48 factor), higher-resolution coarse-to-fine phase search (128/112 steps), stronger capped odd-meter bias (1.78+ with expanded classic/extreme odds including 53 boost and 1.58 /8-/16 factor), improved confidence scaling for better extreme prog time-signature detection.
-- Drum generator: expanded style pool and themes (meshuggah_clockworks_extreme, tool_fear_extreme_ghost, periphery_thall_extreme, djent_nyquist_lock, cascade_immutable_poly and more), wider density/ghost modulation ranges (0.22-2.05 / 0.12-2.40) and higher style cycling rate (0.14 threshold) with unique per-take seeds for expanded variation diversity while preserving group-locked accents and phrase fills.
-- SD3 MIDI: refined velocity curves (kick 1.42+18, snare 1.32+14, crash/china 1.18+12) for punchier hard-layer bias with better soft/med/hard separation and controlled clipping, zero-jitter on strong accents, more reliable durations for kicks/snares/ghosts/hats (0.005-0.012 etc.), improved soft-ghost separation and note-off collision handling for more authentic SD3 metal kit triggering.
+## Refinements (v33 - latest)
+- Beat tracker: refined multi-band novelty weights (0.62/0.10/0.14/0.82/0.78) and adaptive threshold (base 0.0025, MAD 1.55) for denser chug/attack, tighter min-distance (0.46 factor), higher-resolution coarse-to-fine phase search (128/112 steps), stronger capped odd-meter bias (1.82+ with expanded classic/extreme odds including 59 boost and 1.62 /8-/16 factor), improved grouping weighting and confidence scaling for better extreme prog time-signature detection. Added 61/16 candidate.
+- Drum generator: expanded style pool and themes (meshuggah_clockworks_extreme, tool_fear_extreme_ghost, periphery_thall_extreme, djent_nyquist_lock, cascade_immutable_poly and more extremes), wider density/ghost modulation ranges (0.18-2.15 / 0.10-2.50) and higher style cycling rate (0.12 threshold) with unique per-take seeds for expanded variation diversity while preserving group-locked accents and phrase fills.
+- SD3 MIDI: refined velocity curves (kick 1.48+20, snare 1.36+16, crash/china 1.22+14) for punchier hard-layer bias with better soft/med/hard separation (soft <45, hard >90) and controlled clipping, zero-jitter on strong accents, more reliable shorter durations for kicks/snares/ghosts/hats (0.004-0.011 etc.), improved soft-ghost separation and note-off collision handling for more authentic SD3 metal kit triggering.
 - Five distinct high-diversity variation takes ready for SD3.
