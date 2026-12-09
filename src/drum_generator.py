@@ -4,7 +4,7 @@ Group-aware, accent-locked patterns supporting Meshuggah chugs (4-over-3, clockw
 Tool ghosts and odd backbeats, djent/polymetric, blasts-to-groove, double-bass, ride/china/bell,
 fills, periphery/tesseract/animals, and expanded style variants.
 Five highly diverse takes per call with thematic consistency, bar-wise density/ghost evolution,
-style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families (gojira, btbam_colors, vildhjarta_masstaden, new extremes, thall locks, cascade extremes, meshuggah_nyquist_clock extremes, tool_schism_poly variants), stronger modulation, and higher cycling rate. v31.
+style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families (gojira, btbam_colors, vildhjarta_masstaden, new extremes, thall locks, cascade extremes, meshuggah_nyquist_clock extremes, tool_schism_poly variants), stronger modulation, and higher cycling rate. v32.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple
@@ -62,6 +62,8 @@ STYLES = [
     "math_extreme_odd", "cascade_nyquist", "cascade_extreme", "open_hat_extreme", "ride_poly_extreme", "vildhjarta_extreme",
     "meshuggah_immutable_extreme", "tool_schism_extreme_ghost", "periphery_thall_lock", "djent_clockworks_poly",
     "cascade_extreme_poly", "open_hat_thall", "ride_extreme_poly", "vildhjarta_masstaden_extreme",
+    "meshuggah_clockworks_extreme", "tool_fear_extreme_ghost", "periphery_thall_extreme",
+    "djent_nyquist_lock", "cascade_immutable_poly",
 ]
 
 
@@ -340,22 +342,27 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         ("open_hat_thall", 1.18, 0.28),
         ("ride_extreme_poly", 0.74, 0.64),
         ("vildhjarta_masstaden_extreme", 1.40, 0.10),
+        ("meshuggah_clockworks_extreme", 1.56, 0.03),
+        ("tool_fear_extreme_ghost", 0.50, 1.08),
+        ("periphery_thall_extreme", 0.94, 0.42),
+        ("djent_nyquist_lock", 1.42, 0.12),
+        ("cascade_immutable_poly", 0.92, 0.48),
     ]
 
     for i in range(n):
         theme_style, base_dens, base_ghost = themes[i % len(themes)]
-        dens = base_dens * rng_base.uniform(0.28, 1.95)
-        ghost = base_ghost * rng_base.uniform(0.15, 2.25)
-        style = theme_style if rng_base.random() < 0.48 else rng_base.choice(style_pool)
-        take_rng = random.Random(rng_base.randint(0, 10**9) + i * 997)
+        dens = base_dens * rng_base.uniform(0.22, 2.05)
+        ghost = base_ghost * rng_base.uniform(0.12, 2.40)
+        style = theme_style if rng_base.random() < 0.42 else rng_base.choice(style_pool)
+        take_rng = random.Random(rng_base.randint(0, 10**9) + i * 997 + int(bpm) * 13)
 
         all_events = []
         for b in range(bars):
             # Stronger density envelope and ghost modulation for higher diversity
-            bar_dens = dens * (0.15 + 1.45 * math.sin(b * 0.68 + i * 0.72))
-            bar_ghost = ghost * (0.05 + 1.85 * take_rng.random())
+            bar_dens = dens * (0.12 + 1.55 * math.sin(b * 0.72 + i * 0.85))
+            bar_ghost = ghost * (0.04 + 1.95 * take_rng.random())
             # Higher style cycling chance for diversity while preserving theme
-            bar_style = style if take_rng.random() < 0.18 else take_rng.choice(style_pool)
+            bar_style = style if take_rng.random() < 0.14 else take_rng.choice(style_pool)
             # Occasional fill emphasis every 4 bars or randomly
             if b % 4 == 3 or take_rng.random() < 0.26:
                 bar_style = bar_style + "_fill" if "fill" not in bar_style else bar_style
