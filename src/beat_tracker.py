@@ -7,7 +7,7 @@ Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8
 Two-pass tempo estimation with autocorrelation blend on novelty, adaptive onset threshold,
 multi-band novelty with refined high/low-band weights for denser chugs, higher-res coarse-to-fine phase,
 stronger odd-meter scoring bias with multi-grouping awareness, classic odds boost, and distance weighting.
-Enhanced for denser chug detection, complex groupings, and extreme odd meters. v34.
+Enhanced for denser chug detection, complex groupings, and extreme odd meters. v35.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -187,17 +187,21 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: floa
             base_sc = 0.42 * base_sc + 0.58 * group_bonus
         scores.append(base_sc)
     base = float(np.mean(scores)) if scores else 0.0
-    # Stronger odd-meter bias for prog with multi-grouping awareness, capped
+    # Stronger odd-meter bias for prog with multi-grouping awareness, capped and with length awareness
     odd_bias = 1.0
     if num % 2 == 1 and num > 4:
-        odd_bias = 1.92 + 0.055 * min(num, 61)
+        odd_bias = 1.75 + 0.04 * min(num, 41)  # reduced extreme growth
     if den in (8, 16):
-        odd_bias *= 1.72
-    if num in (5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61):
-        odd_bias *= 1.48  # extra for classic and extreme prog odds
+        odd_bias *= 1.55
+    if num in (5, 7, 11, 13, 17, 19, 23, 29, 31):
+        odd_bias *= 1.35  # classic prog odds
+    # Length penalty for very long bars (extreme /16) unless density high
+    bar_beats = num / float(den) * 4.0
+    if bar_beats > 4.5:
+        odd_bias *= 0.82
     # Length normalization + slight density bonus
-    dens_bonus = 1.0 + 0.22 * min(1.0, len(onsets) / 28.0)
-    return base * odd_bias * (0.52 + 0.48 * min(1.0, len(onsets) / 32.0)) * dens_bonus
+    dens_bonus = 1.0 + 0.18 * min(1.0, len(onsets) / 32.0)
+    return base * odd_bias * (0.55 + 0.45 * min(1.0, len(onsets) / 28.0)) * dens_bonus
 
 
 def _suggest_groupings(num: int, den: int) -> List[List[int]]:
@@ -214,15 +218,15 @@ def _suggest_groupings(num: int, den: int) -> List[List[int]]:
     elif num == 13:
         candidates = [[2, 2, 3, 2, 2, 2], [3, 3, 3, 2, 2], [2, 3, 2, 3, 3], [4, 4, 5], [3, 3, 3, 4]]
     elif num == 15:
-        candidates = [[3, 3, 3, 3, 3], [2, 2, 2, 3, 3, 3], [4, 4, 4, 3], [5, 5, 5], [2, 3, 2, 3, 2, 3]]
+        candidates = [[3, 3, 3, 3, 3], [2, 2, 2, 3, 3, 3], [4, 4, 4, 3], [5, 5, 5], [2, 3, 2, 3, 2, 3], [3, 2, 3, 2, 3, 2]]
     elif num == 17:
-        candidates = [[2, 2, 3, 2, 2, 3, 3], [3, 3, 3, 3, 3, 2], [4, 4, 4, 5], [2, 3, 2, 2, 3, 2, 3]]
+        candidates = [[2, 2, 3, 2, 2, 3, 3], [3, 3, 3, 3, 3, 2], [4, 4, 4, 5], [2, 3, 2, 2, 3, 2, 3], [3, 3, 2, 3, 3, 3]]
     elif num == 19:
-        candidates = [[2, 2, 3, 2, 2, 3, 2, 3], [3, 3, 3, 3, 3, 4], [4, 5, 5, 5]]
+        candidates = [[2, 2, 3, 2, 2, 3, 2, 3], [3, 3, 3, 3, 3, 4], [4, 5, 5, 5], [2, 3, 2, 3, 2, 3, 4]]
     elif num == 21:
-        candidates = [[3, 3, 3, 3, 3, 3, 3], [2, 2, 3, 2, 2, 3, 2, 2, 3], [4, 4, 4, 4, 5]]
+        candidates = [[3, 3, 3, 3, 3, 3, 3], [2, 2, 3, 2, 2, 3, 2, 2, 3], [4, 4, 4, 4, 5], [3, 3, 3, 3, 3, 6]]
     elif num == 23:
-        candidates = [[2, 3, 2, 3, 2, 3, 2, 3, 3], [3, 3, 3, 3, 3, 3, 5]]
+        candidates = [[2, 3, 2, 3, 2, 3, 2, 3, 3], [3, 3, 3, 3, 3, 3, 5], [4, 3, 4, 3, 4, 5]]
     else:
         # Generic 2/3 groupings with more variants
         groups = []
@@ -306,11 +310,11 @@ def analyze(path: str) -> Dict:
     best_phase = 0.0
     best_groups = [2, 2, 3]
     beat_dur = 60.0 / bpm
-    # Coarse-to-fine with multi-grouping (higher res for accuracy)
+    # Coarse-to-fine with multi-grouping (balanced res)
     for num, den in candidates:
         groups_list = _suggest_groupings(num, den)
-        for provisional in groups_list[:5]:  # top few groupings
-            for phase in np.linspace(0, beat_dur * 0.5, 160):
+        for provisional in groups_list[:4]:  # top few groupings
+            for phase in np.linspace(0, beat_dur * 0.5, 120):
                 sc = _score_meter(onsets, bpm, num, den, phase, provisional)
                 if sc > best_score:
                     best_score = sc
@@ -320,8 +324,8 @@ def analyze(path: str) -> Dict:
     # Fine refine around best
     num, den = best_meter
     groups_list = _suggest_groupings(num, den)
-    for provisional in groups_list[:5]:
-        for phase in np.linspace(best_phase - beat_dur * 0.04, best_phase + beat_dur * 0.04, 140):
+    for provisional in groups_list[:4]:
+        for phase in np.linspace(best_phase - beat_dur * 0.03, best_phase + beat_dur * 0.03, 100):
             sc = _score_meter(onsets, bpm, num, den, phase, provisional)
             if sc > best_score:
                 best_score = sc
@@ -330,7 +334,7 @@ def analyze(path: str) -> Dict:
     # Relative confidence vs a 4/4 baseline for better calibration
     base_score = _score_meter(onsets, bpm, 4, 4, best_phase, [4])
     rel = best_score / max(1e-6, base_score)
-    conf = float(np.clip(0.42 + 0.28 * min(1.0, rel / 1.8) + 0.22 * min(1.0, best_score), 0.35, 0.99))
+    conf = float(np.clip(0.45 + 0.25 * min(1.0, rel / 1.6) + 0.20 * min(1.0, best_score), 0.38, 0.98))
     # Projected beats
     beats = []
     t = best_phase
