@@ -2,12 +2,12 @@
 
 Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8, 13/8, 13/16,
 15/16, 17/16, 19/16, 21/16, 23/16, 25/16, 27/16, 29/16, 31/16, 33/16, 35/16, 37/16, 39/16,
-41/16, 43/16, 45/16, 47/16, 49/16, 51/16, 53/16, 55/16, 57/16, 59/16 + more).
+41/16, 43/16, 45/16, 47/16, 49/16, 51/16, 53/16, 55/16, 57/16, 59/16, 61/16 + more).
 
 Two-pass tempo estimation with autocorrelation blend on novelty, adaptive onset threshold,
 multi-band novelty with refined high/low-band weights for denser chugs, higher-res coarse-to-fine phase,
 stronger odd-meter scoring bias with multi-grouping awareness, classic odds boost, and distance weighting.
-Enhanced for denser chug detection, complex groupings, and extreme odd meters. v32.
+Enhanced for denser chug detection, complex groupings, and extreme odd meters. v33.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -78,14 +78,14 @@ def _adaptive_threshold(novelty: np.ndarray, base: float = 0.0025) -> float:
         return base
     med = np.median(novelty)
     mad = np.median(np.abs(novelty - med)) + 1e-8
-    return max(base, med + 1.42 * mad)
+    return max(base, med + 1.55 * mad)
 
 
 def _onsets(novelty: np.ndarray, frame_dt: float, thr: float, bpm_hint: float = 140.0) -> np.ndarray:
     """Peak-pick onsets with tempo-aware min distance."""
     peaks = []
     # Min distance ~ half of typical 16th at metal tempo, tighter for chugs
-    min_sec = max(0.015, 60.0 / (bpm_hint * 8.0) * 0.48)
+    min_sec = max(0.014, 60.0 / (bpm_hint * 8.0) * 0.46)
     min_dist = max(1, int(min_sec / frame_dt))
     for i in range(1, len(novelty) - 1):
         if novelty[i] > thr and novelty[i] >= novelty[i - 1] and novelty[i] > novelty[i + 1]:
@@ -126,7 +126,7 @@ def _estimate_tempo(onsets: np.ndarray, novelty: np.ndarray = None, frame_dt: fl
     if len(onsets) < 4:
         return 140.0
     ioi = np.diff(onsets)
-    ioi = ioi[(ioi > 0.042) & (ioi < 1.5)]
+    ioi = ioi[(ioi > 0.040) & (ioi < 1.5)]
     if len(ioi) < 3:
         return 140.0
     # Median + histogram blend
@@ -179,25 +179,25 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: floa
         # Distance to nearest unit boundary
         dists = [abs(pos_in_bar - k * unit) for k in range(num)]
         dist = min(dists) if dists else unit
-        base_sc = np.exp(-dist / (unit * 0.085))
+        base_sc = np.exp(-dist / (unit * 0.080))
         # Grouping bonus
         if group_starts:
             gdist = min(abs(pos_in_bar - gs) for gs in group_starts)
-            group_bonus = np.exp(-gdist / (unit * 0.10))
-            base_sc = 0.50 * base_sc + 0.50 * group_bonus
+            group_bonus = np.exp(-gdist / (unit * 0.09))
+            base_sc = 0.45 * base_sc + 0.55 * group_bonus
         scores.append(base_sc)
     base = float(np.mean(scores)) if scores else 0.0
     # Stronger odd-meter bias for prog with multi-grouping awareness, capped
     odd_bias = 1.0
     if num % 2 == 1 and num > 4:
-        odd_bias = 1.78 + 0.058 * min(num, 51)
+        odd_bias = 1.82 + 0.062 * min(num, 55)
     if den in (8, 16):
-        odd_bias *= 1.58
-    if num in (5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53):
-        odd_bias *= 1.32  # extra for classic and extreme prog odds
+        odd_bias *= 1.62
+    if num in (5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59):
+        odd_bias *= 1.35  # extra for classic and extreme prog odds
     # Length normalization + slight density bonus
-    dens_bonus = 1.0 + 0.18 * min(1.0, len(onsets) / 28.0)
-    return base * odd_bias * (0.58 + 0.42 * min(1.0, len(onsets) / 32.0)) * dens_bonus
+    dens_bonus = 1.0 + 0.20 * min(1.0, len(onsets) / 26.0)
+    return base * odd_bias * (0.55 + 0.45 * min(1.0, len(onsets) / 30.0)) * dens_bonus
 
 
 def _suggest_groupings(num: int, den: int) -> List[List[int]]:
@@ -297,7 +297,7 @@ def analyze(path: str) -> Dict:
         (13, 8), (13, 16), (15, 16), (17, 16), (19, 16), (21, 16), (23, 16),
         (25, 16), (27, 16), (29, 16), (31, 16), (33, 16), (35, 16), (37, 16),
         (39, 16), (41, 16), (43, 16), (45, 16), (47, 16), (49, 16), (51, 16),
-        (53, 16), (55, 16), (57, 16), (59, 16), (4, 4), (3, 4), (6, 8), (12, 8),
+        (53, 16), (55, 16), (57, 16), (59, 16), (61, 16), (4, 4), (3, 4), (6, 8), (12, 8),
         (19, 8), (21, 8), (23, 8), (25, 8), (27, 8),
     ]
     best_score = -1.0
@@ -326,7 +326,7 @@ def analyze(path: str) -> Dict:
                 best_score = sc
                 best_phase = phase
                 best_groups = provisional
-    conf = float(np.clip(best_score * 0.72, 0.35, 0.99))
+    conf = float(np.clip(best_score * 0.70, 0.35, 0.99))
     # Projected beats
     beats = []
     t = best_phase
