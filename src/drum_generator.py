@@ -4,7 +4,7 @@ Group-aware, accent-locked patterns supporting Meshuggah chugs (4-over-3, clockw
 Tool ghosts and odd backbeats, djent/polymetric, blasts-to-groove, double-bass, ride/china/bell,
 fills, periphery/tesseract/animals, and expanded style variants.
 Five highly diverse takes per call with thematic consistency, bar-wise density/ghost evolution,
-style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families (gojira, btbam_colors, vildhjarta_masstaden, new extremes, thall locks, cascade extremes, meshuggah_nyquist_clock extremes, tool_schism_poly variants), stronger modulation, and higher cycling rate. v32.
+style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families (gojira, btbam_colors, vildhjarta_masstaden, new extremes, thall locks, cascade extremes, meshuggah_nyquist_clock extremes, tool_schism_poly variants), stronger modulation, and higher cycling rate. v33.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple
@@ -33,16 +33,18 @@ STYLES = [
     "meshuggah_chug_poly", "meshuggah_odd_lock", "meshuggah_heavy_poly", "meshuggah_13style", "meshuggah_nyquist",
     "meshuggah_bleed", "meshuggah_clockworks", "meshuggah_rational", "meshuggah_obzen", "meshuggah_catch33",
     "meshuggah_immutable", "meshuggah_immutable_poly", "meshuggah_clockworks_poly", "meshuggah_rational_extreme",
+    "meshuggah_immutable_extreme", "meshuggah_clockworks_extreme", "meshuggah_nyquist_extreme",
     "tool_ghost_heavy", "tool_backbeat_odd", "tool_ride_ghost", "tool_odd_backbeat", "tool_polymetric",
     "tool_odd_ghost", "tool_ghost_cascade", "tool_odd_fill", "tool_lateralus", "tool_schism", "tool_fear",
-    "tool_lateralus_ghost", "tool_schism_ghost", "tool_aenima_odd",
+    "tool_lateralus_ghost", "tool_schism_ghost", "tool_aenima_odd", "tool_fear_extreme_ghost",
     "djent_chug", "djent_poly", "djent_syncopated", "djent_open", "djent_13", "djent_ghost_poly",
-    "djent_periphery", "djent_clock", "djent_extreme_poly",
+    "djent_periphery", "djent_clock", "djent_extreme_poly", "djent_nyquist_lock", "djent_thall_lock",
     "periphery_ride", "periphery_china", "periphery_ghost", "periphery_poly",
     "periphery_odd", "periphery_tesseract", "periphery_reptile", "periphery_marigold", "periphery_marigold_fill",
+    "periphery_thall", "periphery_thall_extreme", "periphery_thall_lock",
     "blast_groove", "blast_half", "blast_to_groove", "blast_double", "blast_odd", "blast_china_odd",
     "double_bass_china", "double_bass_ride", "double_kick_poly", "double_bass_odd", "double_bass_poly",
-    "double_bass_nyquist", "math_rock", "math_poly", "math_odd_fill", "math_rock_fill", "math_rock_odd",
+    "double_bass_nyquist", "double_bass_extreme", "math_rock", "math_poly", "math_odd_fill", "math_rock_fill", "math_rock_odd",
     "cascade_ghost", "open_hat_poly", "ghost_tom_cascade", "ghost_cascade", "cascade_poly",
     "open_hat_ghost", "open_hat_prog", "china_ride_blast", "fill_heavy", "polymetric_overlay",
     "ride_bell_prog", "ride_china_prog", "snare_ghost_odd", "kick_snare_lock", "open_close_hat",
@@ -57,13 +59,10 @@ STYLES = [
     "tool_lateralus_odd", "gojira_odd", "animals_cascade", "btbam_colors", "protest_fortress",
     "contortionist_language", "veil_the_common", "chimp_all_roads", "cloudkicker_let_yourself",
     "scale_summit_prog", "faceless_planetary", "osiris_the_discovery", "vildhjarta_masstaden",
-    "monuments_gnosis", "hlb_the_great", "meshuggah_nyquist_extreme", "meshuggah_nyquist_clock", "tool_fear_ghost", "tool_schism_poly",
-    "periphery_extreme_fill", "periphery_thall", "djent_rational", "djent_thall_lock", "blast_immutable", "double_bass_extreme",
-    "math_extreme_odd", "cascade_nyquist", "cascade_extreme", "open_hat_extreme", "ride_poly_extreme", "vildhjarta_extreme",
-    "meshuggah_immutable_extreme", "tool_schism_extreme_ghost", "periphery_thall_lock", "djent_clockworks_poly",
-    "cascade_extreme_poly", "open_hat_thall", "ride_extreme_poly", "vildhjarta_masstaden_extreme",
-    "meshuggah_clockworks_extreme", "tool_fear_extreme_ghost", "periphery_thall_extreme",
-    "djent_nyquist_lock", "cascade_immutable_poly",
+    "monuments_gnosis", "hlb_the_great", "meshuggah_nyquist_clock", "tool_fear_ghost", "tool_schism_poly",
+    "periphery_extreme_fill", "djent_rational", "blast_immutable", "math_extreme_odd", "cascade_nyquist", "cascade_extreme",
+    "open_hat_extreme", "ride_poly_extreme", "vildhjarta_extreme", "cascade_extreme_poly", "open_hat_thall",
+    "ride_extreme_poly", "vildhjarta_masstaden_extreme", "cascade_immutable_poly", "djent_clockworks_poly",
 ]
 
 
@@ -347,24 +346,26 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         ("periphery_thall_extreme", 0.94, 0.42),
         ("djent_nyquist_lock", 1.42, 0.12),
         ("cascade_immutable_poly", 0.92, 0.48),
+        ("meshuggah_clockworks_extreme", 1.58, 0.02),
+        ("tool_fear_extreme_ghost", 0.48, 1.10),
     ]
 
     for i in range(n):
         theme_style, base_dens, base_ghost = themes[i % len(themes)]
-        dens = base_dens * rng_base.uniform(0.22, 2.05)
-        ghost = base_ghost * rng_base.uniform(0.12, 2.40)
-        style = theme_style if rng_base.random() < 0.42 else rng_base.choice(style_pool)
+        dens = base_dens * rng_base.uniform(0.18, 2.15)
+        ghost = base_ghost * rng_base.uniform(0.10, 2.50)
+        style = theme_style if rng_base.random() < 0.38 else rng_base.choice(style_pool)
         take_rng = random.Random(rng_base.randint(0, 10**9) + i * 997 + int(bpm) * 13)
 
         all_events = []
         for b in range(bars):
             # Stronger density envelope and ghost modulation for higher diversity
-            bar_dens = dens * (0.12 + 1.55 * math.sin(b * 0.72 + i * 0.85))
-            bar_ghost = ghost * (0.04 + 1.95 * take_rng.random())
+            bar_dens = dens * (0.08 + 1.65 * math.sin(b * 0.68 + i * 0.92))
+            bar_ghost = ghost * (0.02 + 2.10 * take_rng.random())
             # Higher style cycling chance for diversity while preserving theme
-            bar_style = style if take_rng.random() < 0.14 else take_rng.choice(style_pool)
+            bar_style = style if take_rng.random() < 0.12 else take_rng.choice(style_pool)
             # Occasional fill emphasis every 4 bars or randomly
-            if b % 4 == 3 or take_rng.random() < 0.26:
+            if b % 4 == 3 or take_rng.random() < 0.28:
                 bar_style = bar_style + "_fill" if "fill" not in bar_style else bar_style
             bar_events = _make_pattern(bar_style, groups, bar_dur, num, den, take_rng, bar_dens, bar_ghost)
             for e in bar_events:
