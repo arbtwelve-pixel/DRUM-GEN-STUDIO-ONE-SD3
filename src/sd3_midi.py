@@ -13,7 +13,7 @@ Pure-Python Standard MIDI File (SMF) writer:
 - Note-type aware jitter and refined punch for SD3 metal kits
 - Tighter ghost note velocities and more controlled humanization for metal tightness
 - Nuanced punchy kick/snare curves with reduced clipping risk, tighter durations, accent-locked timing with subtle human jitter
-Refined for better SD3 layer bias, authenticity, and metal tightness.
+Refined for better SD3 layer bias, authenticity, and metal tightness. v29.
 """
 from __future__ import annotations
 from typing import Dict, List, Optional
@@ -46,9 +46,9 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         base_vel = int(e["velocity"])
         note = int(e["note"])
         # Near-zero jitter on strong accents / kicks / snares for metal tightness; subtle on ghosts/hats
-        if note in (36, 38) or base_vel > 112:
+        if note in (36, 38) or base_vel > 110:
             jitter_range = 1  # tiny for human feel without losing tightness
-        elif note in (37, 42, 46) or base_vel < 48:
+        elif note in (37, 42, 46) or base_vel < 45:
             jitter_range = 2
         else:
             jitter_range = 1
@@ -56,39 +56,39 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
         vel = base_vel
         # Authentic metal velocity curve for SD3: punchier kick/snare (hard layer bias), tighter ghosts, controlled cymbals
-        # Tuned for better hard/med/soft separation, reduced clipping risk, accent-locked
-        if note == 36 and vel > 90:  # kick punch → hard
-            vel = min(127, int(vel * 1.42 + 18))
-        elif note == 38 and vel > 84:  # snare crack → hard
-            vel = min(127, int(vel * 1.32 + 16))
-        elif note in (49, 52) and vel > 80:  # crash/china
-            vel = min(127, int(vel * 1.22 + 12))
-        elif note in (51, 53) and vel > 70:  # ride/bell
-            vel = min(127, int(vel * 1.12 + 8))
-        elif note == 37 and vel < 60:  # ghost tighter → soft
-            vel = max(1, int(vel * 0.25))
-        elif vel > 115:
-            vel = min(127, int(vel * 1.005 + 1))
-        elif vel > 90:
-            vel = min(127, int(vel * 1.005 + 1))
-        elif vel < 40:
-            vel = max(1, int(vel * 0.25))
+        # Tuned for better hard/med/soft separation (approx soft <50, med 50-95, hard >95), reduced clipping risk
+        if note == 36 and vel > 88:  # kick punch → hard
+            vel = min(127, int(vel * 1.38 + 16))
+        elif note == 38 and vel > 82:  # snare crack → hard
+            vel = min(127, int(vel * 1.28 + 14))
+        elif note in (49, 52) and vel > 78:  # crash/china
+            vel = min(127, int(vel * 1.18 + 10))
+        elif note in (51, 53) and vel > 68:  # ride/bell
+            vel = min(127, int(vel * 1.10 + 6))
+        elif note == 37 and vel < 58:  # ghost tighter → soft
+            vel = max(1, int(vel * 0.22))
+        elif vel > 118:
+            vel = min(127, int(vel * 1.002 + 0))
+        elif vel > 92:
+            vel = min(127, int(vel * 1.004 + 1))
+        elif vel < 38:
+            vel = max(1, int(vel * 0.22))
         # Subtle note-aware velocity humanization
-        noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 108 else rng.randint(-1, 1)
+        noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 105 else rng.randint(-1, 1)
         vel = max(1, min(127, vel + noise))
         dur = float(e.get("duration", 0.04))
         if note in (49, 52):  # crash, china – longer sustain
-            dur = max(dur, 0.48)
+            dur = max(dur, 0.52)
         elif note in (51, 53):  # ride, bell
-            dur = max(dur, 0.38)
+            dur = max(dur, 0.42)
         if note in (36, 38):  # kick/snare short and punchy but triggerable
-            dur = min(max(dur, 0.0018), 0.0065)
+            dur = min(max(dur, 0.0016), 0.0058)
         elif note in (37,):  # sidestick/ghost very short
-            dur = min(dur, 0.00035)
+            dur = min(dur, 0.00028)
         elif note in (42, 46):  # hats tight
-            dur = min(dur, 0.0006)
+            dur = min(dur, 0.00052)
         # Slight duration humanization
-        dur *= 0.85 + rng.random() * 0.22
+        dur *= 0.82 + rng.random() * 0.28
         processed.append({
             "time": t_sec,
             "note": note,
