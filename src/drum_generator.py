@@ -4,7 +4,7 @@ Group-aware, accent-locked patterns supporting Meshuggah chugs (4-over-3, clockw
 Tool ghosts and odd backbeats, djent/polymetric, blasts-to-groove, double-bass, ride/china/bell,
 fills, periphery/tesseract/animals, and expanded style variants.
 Five highly diverse takes per call with thematic consistency, bar-wise density/ghost evolution,
-style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families, stronger modulation, and higher cycling rate. v35.
+style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families, stronger modulation, and higher cycling rate. v36.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple
@@ -359,8 +359,8 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
 
     for i in range(n):
         theme_style, base_dens, base_ghost = themes[i % len(themes)]
-        dens = base_dens * rng_base.uniform(0.18, 2.20)
-        ghost = base_ghost * rng_base.uniform(0.08, 2.50)
+        dens = base_dens * rng_base.uniform(0.15, 2.35)
+        ghost = base_ghost * rng_base.uniform(0.05, 2.70)
         style = theme_style if rng_base.random() < 0.32 else rng_base.choice(style_pool)
         take_rng = random.Random(rng_base.randint(0, 10**9) + i * 997 + int(bpm) * 13)
 
@@ -370,9 +370,9 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
             bar_dens = dens * (0.06 + 1.75 * math.sin(b * 0.72 + i * 1.05))
             bar_ghost = ghost * (0.01 + 2.30 * take_rng.random())
             # Higher style cycling chance for diversity while preserving theme
-            bar_style = style if take_rng.random() < 0.22 else take_rng.choice(style_pool)
+            bar_style = style if take_rng.random() < 0.18 else take_rng.choice(style_pool)
             # Occasional fill emphasis every 4 bars or randomly
-            if b % 4 == 3 or take_rng.random() < 0.28:
+            if b % 4 == 3 or take_rng.random() < 0.32:
                 bar_style = bar_style + "_fill" if "fill" not in bar_style else bar_style
             bar_events = _make_pattern(bar_style, groups, bar_dur, num, den, take_rng, bar_dens, bar_ghost)
             for e in bar_events:

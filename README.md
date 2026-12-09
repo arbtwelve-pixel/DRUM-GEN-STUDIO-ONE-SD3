@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v35 - latest)
-- Beat tracker: refined odd-meter bias (capped growth 1.75+ with length penalty for bars >4.5 beats, reduced extreme /16 preference), improved multi-grouping candidates for 15-23, balanced phase search resolution (120/100), relative confidence calibration for more reliable prog time-signature detection on dense chugs without over-biasing extreme meters.
-- Drum generator: expanded style pool and themes with additional extreme variants, moderated density/ghost ranges (0.18-2.20 / 0.08-2.50) and slightly higher style cycling (0.22 threshold) with unique per-take seeds and stronger bar-wise envelopes for expanded variation diversity while preserving group-locked accents and phrase fills.
-- SD3 MIDI: refined velocity curves (kick 1.42+18, snare 1.35+16, crash/china 1.22+12) for better hard-layer bias with improved soft/med/hard separation (soft <40, hard >100) and reduced clipping, more reliable durations for kicks/snares (0.006-0.018), tighter ghosts/hats, improved note-off collision handling for more authentic SD3 metal kit triggering.
+## Refinements (v36 - latest)
+- Beat tracker: tighter odd-meter bias (growth 1.68+ capped at common prog odds, stronger classic 5/7/11/13/17/19/23 boost, stronger length penalties for bars >4.0/>6.0 beats) with improved relative confidence calibration for more reliable prog time-signature detection on dense chugs without over-biasing extreme long meters.
+- Drum generator: expanded density/ghost modulation ranges (0.15-2.35 / 0.05-2.70) and higher style cycling rate (0.18 threshold) with increased fill emphasis (0.32) for expanded variation diversity while preserving group-locked accents and phrase fills.
+- SD3 MIDI: refined velocity curves (kick 1.38+16, snare 1.32+14, crash/china 1.18+10) for better hard-layer bias with improved soft/med/hard separation (soft <38, hard >105) and reduced clipping, more reliable durations for kicks/snares (0.008-0.022), slightly longer cymbals, tighter ghosts/hats for more authentic SD3 metal kit triggering.
 - Five distinct high-diversity variation takes ready for SD3.
