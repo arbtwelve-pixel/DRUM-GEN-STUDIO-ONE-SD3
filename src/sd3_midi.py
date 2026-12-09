@@ -13,7 +13,7 @@ Pure-Python Standard MIDI File (SMF) writer:
 - Note-type aware jitter and refined punch for SD3 metal kits
 - Tighter ghost note velocities and more controlled humanization for metal tightness
 - Nuanced punchy kick/snare curves with reduced clipping risk, tighter durations, accent-locked timing with subtle human jitter
-Refined for better SD3 layer bias, authenticity, and metal tightness. v32.
+Refined for better SD3 layer bias, authenticity, and metal tightness. v33.
 """
 from __future__ import annotations
 from typing import Dict, List, Optional
@@ -49,46 +49,46 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         if note in (36, 38) or base_vel > 112:
             jitter_range = 0  # near-zero on strong metal accents
         elif note in (37, 42, 46) or base_vel < 40:
-            jitter_range = 2
+            jitter_range = 1
         else:
             jitter_range = 1
         jitter_ticks = rng.randint(-jitter_range, jitter_range)
         t_sec = max(0.0, e["time"] + jitter_ticks / (ticks_per_beat * (bpm / 60.0)))
         vel = base_vel
         # Authentic metal velocity curve for SD3: punchier kick/snare (hard layer bias), tighter ghosts, controlled cymbals
-        # Tuned for better hard/med/soft separation (approx soft <50, med 50-95, hard >95), reduced clipping risk
-        if note == 36 and vel > 85:  # kick punch → hard
-            vel = min(127, int(vel * 1.42 + 18))
-        elif note == 38 and vel > 80:  # snare crack → hard
-            vel = min(127, int(vel * 1.32 + 14))
-        elif note in (49, 52) and vel > 75:  # crash/china
-            vel = min(127, int(vel * 1.18 + 12))
-        elif note in (51, 53) and vel > 65:  # ride/bell
-            vel = min(127, int(vel * 1.12 + 8))
-        elif note == 37 and vel < 55:  # ghost tighter → soft
+        # Tuned for better hard/med/soft separation (approx soft <45, med 45-90, hard >90), reduced clipping risk
+        if note == 36 and vel > 80:  # kick punch → hard
+            vel = min(127, int(vel * 1.48 + 20))
+        elif note == 38 and vel > 75:  # snare crack → hard
+            vel = min(127, int(vel * 1.36 + 16))
+        elif note in (49, 52) and vel > 70:  # crash/china
+            vel = min(127, int(vel * 1.22 + 14))
+        elif note in (51, 53) and vel > 60:  # ride/bell
+            vel = min(127, int(vel * 1.15 + 10))
+        elif note == 37 and vel < 50:  # ghost tighter → soft
+            vel = max(1, int(vel * 0.10))
+        elif vel > 118:
+            vel = min(127, int(vel * 0.992 + 1))
+        elif vel > 85:
+            vel = min(127, int(vel * 1.005 + 1))
+        elif vel < 32:
             vel = max(1, int(vel * 0.12))
-        elif vel > 115:
-            vel = min(127, int(vel * 0.995 + 1))
-        elif vel > 90:
-            vel = min(127, int(vel * 1.002 + 0))
-        elif vel < 35:
-            vel = max(1, int(vel * 0.15))
         # Subtle note-aware velocity humanization
-        noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 105 else rng.randint(-1, 1)
+        noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 100 else rng.randint(-1, 1)
         vel = max(1, min(127, vel + noise))
         dur = float(e.get("duration", 0.04))
         if note in (49, 52):  # crash, china – longer sustain
-            dur = max(dur, 0.52)
+            dur = max(dur, 0.55)
         elif note in (51, 53):  # ride, bell
-            dur = max(dur, 0.42)
+            dur = max(dur, 0.45)
         if note in (36, 38):  # kick/snare short and punchy but triggerable
-            dur = min(max(dur, 0.005), 0.012)
+            dur = min(max(dur, 0.004), 0.011)
         elif note in (37,):  # sidestick/ghost very short
-            dur = min(dur, 0.002)
+            dur = min(dur, 0.0018)
         elif note in (42, 46):  # hats tight
-            dur = min(dur, 0.004)
+            dur = min(dur, 0.0035)
         # Slight duration humanization
-        dur *= 0.82 + rng.random() * 0.28
+        dur *= 0.80 + rng.random() * 0.30
         processed.append({
             "time": t_sec,
             "note": note,
