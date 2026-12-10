@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v47 - latest)
-- Beat tracker: stronger classic odd bias (2.68 for 5/7/9/11/13), tighter adaptive threshold (1.48 MAD), higher-resolution phase search (240/220), multi-scale IOI clustering bonus for better meter discrimination, refined novelty weights (stronger low/high for denser chugs/attacks).
-- Drum generator: wider density contrast (0.28-2.35), higher theme preference (0.94), denser polymetric/clockworks/nyquist layers (42/38/34 hits), more aggressive style cycling and density envelopes, expanded extreme/thall variants for greater diversity while preserving distinct take personalities.
-- SD3 MIDI: stronger hard-layer punch on kicks/snares (1.62/1.48), better soft ghost audibility (0.52 scale), tighter trigger durations (0.0085-0.011) for clearer soft/med/hard separation, accent-locked microtiming, improved SD3 metal kit layer bias and punch.
+## Refinements (v48 - latest)
+- Beat tracker: stronger classic odd bias (2.75 for 5/7/9/11/13), tighter adaptive threshold (1.42 MAD), higher-resolution phase search (260/240), multi-scale IOI clustering bonus for better meter discrimination, refined novelty weights (stronger low/high for denser chugs/attacks), improved density-aware penalties.
+- Drum generator: wider density contrast (0.25-2.45), higher theme preference (0.96), denser polymetric/clockworks/nyquist layers (48/44/40 hits), more aggressive style cycling and density envelopes, expanded distinct personalities and extreme/thall variants for greater diversity while preserving take identities.
+- SD3 MIDI: refined hard-layer punch on kicks/snares (1.55/1.42 with better caps), better soft ghost audibility (0.48 scale), tighter trigger durations (0.0075-0.0105) for clearer soft/med/hard separation, accent-locked zero microtiming, improved SD3 metal kit layer bias and punch.
 - Five distinct high-diversity variation takes ready for Superior Drummer 3.
