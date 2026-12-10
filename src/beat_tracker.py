@@ -7,7 +7,7 @@ Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8
 Two-pass tempo estimation with autocorrelation blend on novelty, adaptive onset threshold,
 multi-band novelty with refined high/low-band weights for denser chugs, higher-res coarse-to-fine phase,
 stronger odd-meter scoring bias with multi-grouping awareness, classic odds boost, and distance weighting.
-Enhanced for denser chug detection, complex groupings, and extreme odd meters. v36.
+Enhanced for denser chug detection, complex groupings, and extreme odd meters. v37.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -190,20 +190,20 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: floa
     # Stronger odd-meter bias for prog with multi-grouping awareness, capped and with stronger length awareness
     odd_bias = 1.0
     if num % 2 == 1 and num > 4:
-        odd_bias = 1.68 + 0.035 * min(num, 31)  # tighter growth, prefer common prog odds
+        odd_bias = 1.72 + 0.028 * min(num, 27)  # tighter growth, prefer common prog odds
     if den in (8, 16):
-        odd_bias *= 1.48
+        odd_bias *= 1.52
     if num in (5, 7, 11, 13, 17, 19, 23):
-        odd_bias *= 1.42  # stronger classic prog odds boost
+        odd_bias *= 1.48  # stronger classic prog odds boost
     # Stronger length penalty for very long bars (extreme /16) unless density high
     bar_beats = num / float(den) * 4.0
     if bar_beats > 4.0:
-        odd_bias *= 0.75
+        odd_bias *= 0.78
     if bar_beats > 6.0:
-        odd_bias *= 0.65
+        odd_bias *= 0.62
     # Length normalization + slight density bonus
-    dens_bonus = 1.0 + 0.15 * min(1.0, len(onsets) / 40.0)
-    return base * odd_bias * (0.50 + 0.50 * min(1.0, len(onsets) / 32.0)) * dens_bonus
+    dens_bonus = 1.0 + 0.18 * min(1.0, len(onsets) / 36.0)
+    return base * odd_bias * (0.48 + 0.52 * min(1.0, len(onsets) / 28.0)) * dens_bonus
 
 
 def _suggest_groupings(num: int, den: int) -> List[List[int]]:
@@ -336,7 +336,7 @@ def analyze(path: str) -> Dict:
     # Relative confidence vs a 4/4 baseline for better calibration; prefer evidence of odd over even
     base_score = _score_meter(onsets, bpm, 4, 4, best_phase, [4])
     rel = best_score / max(1e-6, base_score)
-    conf = float(np.clip(0.42 + 0.28 * min(1.0, rel / 1.45) + 0.18 * min(1.0, best_score), 0.35, 0.97))
+    conf = float(np.clip(0.45 + 0.32 * min(1.0, rel / 1.38) + 0.16 * min(1.0, best_score), 0.38, 0.98))
     # Projected beats
     beats = []
     t = best_phase
