@@ -13,7 +13,7 @@ Pure-Python Standard MIDI File (SMF) writer:
 - Note-type aware jitter and refined punch for SD3 metal kits
 - Tighter ghost note velocities and more controlled humanization for metal tightness
 - Nuanced punchy kick/snare curves with reduced clipping risk, tighter durations, accent-locked timing with subtle human jitter
-Refined for better SD3 layer bias, authenticity, and metal tightness. v41.
+Refined for better SD3 layer bias, authenticity, and metal tightness. Stronger hard-layer punch on kicks/snares, tighter ghosts. v42.
 """
 from __future__ import annotations
 from typing import Dict, List, Optional
@@ -58,21 +58,21 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         # Authentic metal velocity curve for SD3: stronger hard-layer bias on accents, tighter soft ghosts, controlled cymbals
         # Tuned for clearer soft (<40), med (40-95), hard (>95) separation with reduced clipping
         if note == 36 and vel > 78:  # kick punch → hard
-            vel = min(127, int(vel * 1.32 + 12))
+            vel = min(127, int(vel * 1.35 + 14))
         elif note == 38 and vel > 72:  # snare crack → hard
-            vel = min(127, int(vel * 1.26 + 10))
+            vel = min(127, int(vel * 1.28 + 12))
         elif note in (49, 52) and vel > 68:  # crash/china
-            vel = min(127, int(vel * 1.12 + 6))
+            vel = min(127, int(vel * 1.14 + 7))
         elif note in (51, 53) and vel > 58:  # ride/bell
-            vel = min(127, int(vel * 1.06 + 5))
+            vel = min(127, int(vel * 1.07 + 6))
         elif note == 37 and vel < 48:  # ghost tighter → soft
-            vel = max(1, int(vel * 0.12))
+            vel = max(1, int(vel * 0.10))
         elif vel > 115:
-            vel = min(127, int(vel * 0.92 + 2))
+            vel = min(127, int(vel * 0.90 + 1))
         elif vel > 82:
-            vel = min(127, int(vel * 1.008 + 1))
+            vel = min(127, int(vel * 1.01 + 1))
         elif vel < 22:
-            vel = max(1, int(vel * 0.18))
+            vel = max(1, int(vel * 0.15))
         # Subtle note-aware velocity humanization
         noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 92 else rng.randint(-1, 1)
         vel = max(1, min(127, vel + noise))
@@ -82,11 +82,11 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         elif note in (51, 53):  # ride, bell
             dur = max(dur, 0.48)
         if note in (36, 38):  # kick/snare short and punchy but triggerable
-            dur = min(max(dur, 0.0065), 0.012)
+            dur = min(max(dur, 0.0060), 0.011)
         elif note in (37,):  # sidestick/ghost very short
-            dur = min(dur, 0.0018)
+            dur = min(dur, 0.0016)
         elif note in (42, 46):  # hats tight
-            dur = min(dur, 0.0032)
+            dur = min(dur, 0.0030)
         # Slight duration humanization
         dur *= 0.80 + rng.random() * 0.30
         processed.append({
