@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v46 - latest)
-- Beat tracker: further refined odd-meter bias (stronger classic 5/7/9/11/13 preference with 2.42 boost, improved group-start clustering with 0.68 weight, higher-resolution phase search 220/200, stronger low/high novelty weights for denser chugs, tighter adaptive threshold 1.55 MAD) for more reliable prog time-signature detection.
-- Drum generator: forced contrasting theme indices for the five variation takes with wider density contrast (0.32-2.18), higher theme preference (0.92), denser polymetric/clockworks layers (36/32/28 hits), more aggressive style cycling and density envelopes for greater diversity while preserving take personalities.
-- SD3 MIDI: refined velocity curves (ghost soft layer 0.48 scale for better audibility, kick/snare durations 0.009-0.012, stronger hard-layer multipliers 1.55/1.42) for clearer soft/med/hard separation with accent-locked microtiming and better SD3 metal kit layer bias and punch.
-- Five distinct high-diversity variation takes ready for SD3.
+## Refinements (v47 - latest)
+- Beat tracker: stronger classic odd bias (2.68 for 5/7/9/11/13), tighter adaptive threshold (1.48 MAD), higher-resolution phase search (240/220), multi-scale IOI clustering bonus for better meter discrimination, refined novelty weights (stronger low/high for denser chugs/attacks).
+- Drum generator: wider density contrast (0.28-2.35), higher theme preference (0.94), denser polymetric/clockworks/nyquist layers (42/38/34 hits), more aggressive style cycling and density envelopes, expanded extreme/thall variants for greater diversity while preserving distinct take personalities.
+- SD3 MIDI: stronger hard-layer punch on kicks/snares (1.62/1.48), better soft ghost audibility (0.52 scale), tighter trigger durations (0.0085-0.011) for clearer soft/med/hard separation, accent-locked microtiming, improved SD3 metal kit layer bias and punch.
+- Five distinct high-diversity variation takes ready for Superior Drummer 3.
