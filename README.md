@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v37 - latest)
-- Beat tracker: tighter odd-meter bias (growth 1.72+ capped at common prog odds, stronger classic 5/7/11/13/17/19/23 boost, stronger length penalties for bars >4.0/>6.0 beats) with improved relative confidence calibration for more reliable prog time-signature detection on dense chugs without over-biasing extreme long meters.
-- Drum generator: fixed negative density modulation (positive envelope 0.45-1.30), higher style cycling rate (0.22 threshold), increased fill emphasis with per-bar poly bias, expanded style list for expanded variation diversity while preserving group-locked accents and phrase fills.
-- SD3 MIDI: refined velocity curves (kick 1.35+14, snare 1.28+12, crash/china 1.15+8) for better hard-layer bias with improved soft/med/hard separation (soft <36, hard >102) and reduced clipping, tighter durations for kicks/snares (0.006-0.018), tighter ghosts/hats for more authentic SD3 metal kit triggering.
+## Refinements (v38 - latest)
+- Beat tracker: refined odd-meter bias (milder growth preferring classic 5/7/9/11/13, stronger short-odd boost, density-aware length penalties) and multi-baseline relative confidence for more reliable prog time-signature detection on dense chugs without over-biasing extreme long meters. Softer tempo metal-range pull.
+- Drum generator: tighter density range (0.25-1.95 base) to reduce clutter, higher theme coherence (0.45), more build/drop variation in envelopes, expanded styles (clockworks 4-over-3, thall-poly, etc.), and distinct take personalities while preserving group-locked accents and phrase fills. Higher controlled variation diversity.
+- SD3 MIDI: refined velocity curves (kick 1.32+16, snare 1.25+14, crash/china 1.12+10) for clearer soft/med/hard separation (soft <40, hard >105) with improved accent punch and reduced clipping; tighter durations for kicks/snares (0.008-0.015), ghosts (0.0025), hats for more authentic SD3 metal kit triggering and layer bias.
 - Five distinct high-diversity variation takes ready for SD3.
