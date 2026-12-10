@@ -4,7 +4,7 @@ Group-aware, accent-locked patterns supporting Meshuggah chugs (4-over-3, clockw
 Tool ghosts and odd backbeats, djent/polymetric, blasts-to-groove, double-bass, ride/china/bell,
 fills, periphery/tesseract/animals, and expanded style variants.
 Five highly diverse takes per call with thematic consistency, bar-wise density/ghost evolution,
-style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families, stronger positive modulation, higher cycling rate, and distinct take personalities (chug-lock, ghost-cascade, poly-overlay, double-blast, math-fill, thall-cascade). Forced contrasting themes for the five variations with wider density contrast (0.38-2.05), higher theme preference (0.88), denser polymetric/clockworks layers and additional extreme styles for greater diversity while preserving take personalities. v45.
+style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families, stronger positive modulation, higher cycling rate, and distinct take personalities (chug-lock, ghost-cascade, poly-overlay, double-blast, math-fill, thall-cascade). Forced contrasting themes for the five variations with wider density contrast (0.32-2.18), higher theme preference (0.92), denser polymetric/clockworks layers (36/32/28 hits), more aggressive style cycling and density envelopes, and additional extreme/thall/clockworks variants for greater diversity while preserving take personalities. v46.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple
@@ -134,7 +134,7 @@ def _make_pattern(style: str, groups: List[int], bar_dur: float, num: int, den: 
 
     # Style-specific layers for authenticity and diversity
     if "clockworks" in style or "rational" in style or "nyquist" in style or "immutable" in style:
-        for j in range(int(32 * density)):
+        for j in range(int(36 * density)):
             t = (j * unit * 0.16) % bar_dur
             if min(abs(t - gs) for gs in group_starts) > unit * 0.025:
                 add(t, KICK, 90 + rng.randint(-10, 20))
@@ -142,7 +142,7 @@ def _make_pattern(style: str, groups: List[int], bar_dur: float, num: int, den: 
                     add(t, SNARE, 82 + rng.randint(-8, 14))
     elif "car_bomb" in style or "dillinger" in style or "polymetric" in style or "extreme" in style:
         poly_period = bar_dur * rng.choice([0.45, 0.55, 0.62, 0.70])
-        for p in range(int(30 * density)):
+        for p in range(int(32 * density)):
             t = (p * poly_period / 8.0) % bar_dur
             if min(abs(t - gs) for gs in group_starts) > unit * 0.05:
                 add(t, KICK, 88 + rng.randint(-10, 24))
@@ -150,7 +150,7 @@ def _make_pattern(style: str, groups: List[int], bar_dur: float, num: int, den: 
                     add(t + 0.002, CHINA, 74 + rng.randint(0, 20))
     elif "4over3" in style or "13" in style or "poly" in style or "clockworks" in style:
         poly_period = bar_dur * (3.0 / 4.0) if (num % 3 == 0 or "4over3" in style or "13" in style) else bar_dur * 0.55
-        for p in range(int(26 * density)):
+        for p in range(int(28 * density)):
             t = (p * poly_period / 6.0) % bar_dur
             if min(abs(t - gs) for gs in group_starts) > unit * 0.07:
                 add(t, KICK, 91 + rng.randint(-10, 20))
@@ -371,21 +371,21 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
     ]
 
     # Distinct take personalities: force maximally contrasting themes for the five variations
-    distinct_indices = [0, 1, 3, 4, 6, 11, 40, 68]  # chug-lock, ghost-cascade, double-blast, math-fill, blast-to-groove, plus more extreme for diversity
+    distinct_indices = [0, 1, 3, 4, 6, 11, 40, 68, 72, 85]  # chug-lock, ghost-cascade, double-blast, math-fill, blast-to-groove, plus more extreme for diversity
     for i in range(n):
-        theme_idx = distinct_indices[i % len(distinct_indices)] + (i // len(distinct_indices)) * 17
+        theme_idx = distinct_indices[i % len(distinct_indices)] + (i // len(distinct_indices)) * 19
         theme_style, base_dens, base_ghost = themes[theme_idx % len(themes)]
-        dens = base_dens * rng_base.uniform(0.38, 2.05)  # wider range for stronger take contrast
-        ghost = base_ghost * rng_base.uniform(0.22, 1.72)
+        dens = base_dens * rng_base.uniform(0.32, 2.18)  # wider range for stronger take contrast
+        ghost = base_ghost * rng_base.uniform(0.18, 1.85)
         # Stronger theme preference for take identity, limited cycling
-        style = theme_style if rng_base.random() < 0.88 else rng_base.choice(style_pool)
+        style = theme_style if rng_base.random() < 0.92 else rng_base.choice(style_pool)
         take_rng = random.Random(rng_base.randint(0, 10**9) + i * 997 + int(bpm) * 13 + theme_idx * 17)
 
         all_events = []
         for b in range(bars):
             # Positive density envelope with phrase-aware variation
             phase = b * 0.55 + i * 1.8
-            dens_mod = 0.48 + 1.05 * (math.sin(phase) + 1.0) / 2.0  # 0.48 to 1.53
+            dens_mod = 0.42 + 1.12 * (math.sin(phase) + 1.0) / 2.0  # 0.42 to 1.54
             # Occasional controlled drops/peaks for musical arc
             if take_rng.random() < 0.12:
                 dens_mod *= 0.62
