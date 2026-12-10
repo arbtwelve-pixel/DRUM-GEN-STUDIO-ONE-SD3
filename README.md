@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v42 - latest)
-- Beat tracker: further refined odd-meter bias (stronger classic 5/7/9/11/13 preference with 1.92 boost, improved group-start clustering bonus, higher-resolution phase search 150/120, multi-baseline with 9/8) for more reliable prog time-signature detection on dense chugs. Enhanced multi-pass scoring and density-aware penalties.
-- Drum generator: forced contrasting theme indices for the five variation takes (chug-lock, ghost-cascade, double-blast, math-fill, blast-to-groove base) with tighter per-theme density ranges and stronger theme preference (0.72) for distinct personalities while retaining controlled style cycling and phrase fills.
-- SD3 MIDI: refined velocity curves (kick 1.35+14, snare 1.28+12, crash/china 1.14+7) for clearer soft/med/hard separation with accent-locked microtiming; tighter durations for kicks/snares (0.0060-0.011), ghosts (0.0016) for more authentic SD3 metal kit layer bias and punch.
+## Refinements (v43 - latest)
+- Beat tracker: further refined odd-meter bias (stronger classic 5/7/9/11/13 preference with 2.05 boost, improved group-start clustering, higher-resolution phase search 160/140, stronger low/high novelty weights for denser chugs) for more reliable prog time-signature detection.
+- Drum generator: forced contrasting theme indices for the five variation takes with wider density contrast (0.48-1.82), higher theme preference (0.78), denser polymetric/clockworks layers for greater diversity while preserving take personalities.
+- SD3 MIDI: refined velocity curves (ghost soft layer 0.42 scale for audibility, kick/snare durations 0.008-0.014, slightly longer ghosts) for clearer soft/med/hard separation with accent-locked microtiming and better SD3 metal kit layer bias and punch.
 - Five distinct high-diversity variation takes ready for SD3.
