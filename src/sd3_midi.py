@@ -13,7 +13,7 @@ Pure-Python Standard MIDI File (SMF) writer:
 - Note-type aware jitter and refined punch for SD3 metal kits
 - Tighter ghost note velocities and more controlled humanization for metal tightness
 - Nuanced punchy kick/snare curves with reduced clipping risk, tighter durations, accent-locked timing with subtle human jitter
-Refined for better SD3 layer bias, authenticity, and metal tightness. Stronger hard-layer punch on kicks/snares, audible soft ghosts (0.48 scale), slightly longer trigger durations. v44.
+Refined for better SD3 layer bias, authenticity, and metal tightness. Stronger hard-layer punch on kicks/snares, audible soft ghosts (0.42 scale), slightly longer trigger durations, refined cymbal sustain. v45.
 """
 from __future__ import annotations
 from typing import Dict, List, Optional
@@ -58,21 +58,21 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         # Authentic metal velocity curve for SD3: stronger hard-layer bias on accents, tighter soft ghosts, controlled cymbals
         # Tuned for clearer soft (<40), med (40-95), hard (>95) separation with reduced clipping
         if note == 36 and vel > 80:  # kick punch → hard
-            vel = min(127, int(vel * 1.40 + 12))
+            vel = min(127, int(vel * 1.48 + 14))
         elif note == 38 and vel > 75:  # snare crack → hard
-            vel = min(127, int(vel * 1.32 + 10))
+            vel = min(127, int(vel * 1.38 + 12))
         elif note in (49, 52) and vel > 70:  # crash/china
-            vel = min(127, int(vel * 1.16 + 6))
+            vel = min(127, int(vel * 1.20 + 8))
         elif note in (51, 53) and vel > 60:  # ride/bell
-            vel = min(127, int(vel * 1.08 + 5))
+            vel = min(127, int(vel * 1.10 + 6))
         elif note == 37 and vel < 50:  # ghost tighter → soft but audible SD3 layer
-            vel = max(10, int(vel * 0.48))
+            vel = max(12, int(vel * 0.42))
         elif vel > 118:
-            vel = min(127, int(vel * 0.90 + 1))
+            vel = min(127, int(vel * 0.88 + 1))
         elif vel > 85:
-            vel = min(127, int(vel * 1.01 + 1))
+            vel = min(127, int(vel * 1.02 + 1))
         elif vel < 25:
-            vel = max(1, int(vel * 0.40))
+            vel = max(1, int(vel * 0.38))
         # Subtle note-aware velocity humanization
         noise = rng.randint(0, 1) if note in (36, 38) or base_vel > 95 else rng.randint(-1, 1)
         vel = max(1, min(127, vel + noise))
@@ -82,11 +82,11 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
         elif note in (51, 53):  # ride, bell
             dur = max(dur, 0.50)
         if note in (36, 38):  # kick/snare short and punchy but triggerable for SD3
-            dur = min(max(dur, 0.0075), 0.012)
+            dur = min(max(dur, 0.0080), 0.011)
         elif note in (37,):  # sidestick/ghost short but audible
-            dur = min(dur, 0.0028)
+            dur = min(dur, 0.0032)
         elif note in (42, 46):  # hats tight
-            dur = min(dur, 0.0038)
+            dur = min(dur, 0.0042)
         # Slight duration humanization
         dur *= 0.82 + rng.random() * 0.28
         processed.append({
@@ -117,7 +117,7 @@ def write_midi(events: List[Dict], bpm: float, path: str, ticks_per_beat: int = 
 
     track = bytearray()
     # Track name
-    name = b"SD3 Drum Track v44"
+    name = b"SD3 Drum Track v45"
     track += _varlen(0) + b"\xFF\x03" + _varlen(len(name)) + name
     # Tempo meta
     track += _varlen(0) + b"\xFF\x51\x03" + struct.pack(">I", _tempo_us(bpm))[1:]

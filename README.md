@@ -23,8 +23,8 @@ python -m src.main --meter 7/8 --tempo 140 --variations 5
 
 Outputs `drum_takes_1.mid` … `drum_takes_5.mid` ready for Superior Drummer 3 / Studio One.
 
-## Refinements (v44 - latest)
-- Beat tracker: further refined odd-meter bias (stronger classic 5/7/9/11/13 preference with 2.15 boost, improved group-start clustering, higher-resolution phase search 180/160, stronger low/high novelty weights for denser chugs, tighter adaptive threshold) for more reliable prog time-signature detection.
-- Drum generator: forced contrasting theme indices for the five variation takes with wider density contrast (0.42-1.95), higher theme preference (0.82), denser polymetric/clockworks layers and additional extreme styles for greater diversity while preserving take personalities.
-- SD3 MIDI: refined velocity curves (ghost soft layer 0.48 scale for better audibility, kick/snare durations 0.0075-0.012, slightly longer ghosts) for clearer soft/med/hard separation with accent-locked microtiming and better SD3 metal kit layer bias and punch.
+## Refinements (v45 - latest)
+- Beat tracker: further refined odd-meter bias (stronger classic 5/7/9/11/13 preference with 2.28 boost, improved group-start clustering with 0.68 weight, higher-resolution phase search 200/180, stronger low/high novelty weights for denser chugs, tighter adaptive threshold 1.68 MAD) for more reliable prog time-signature detection.
+- Drum generator: forced contrasting theme indices for the five variation takes with wider density contrast (0.38-2.05), higher theme preference (0.88), denser polymetric/clockworks layers (32/30/26 hits), more aggressive style cycling and density envelopes for greater diversity while preserving take personalities.
+- SD3 MIDI: refined velocity curves (ghost soft layer 0.42 scale for better audibility, kick/snare durations 0.008-0.011, stronger hard-layer multipliers) for clearer soft/med/hard separation with accent-locked microtiming and better SD3 metal kit layer bias and punch.
 - Five distinct high-diversity variation takes ready for SD3.

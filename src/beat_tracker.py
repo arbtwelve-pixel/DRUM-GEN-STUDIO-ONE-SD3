@@ -7,7 +7,7 @@ Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8
 Two-pass tempo estimation with autocorrelation blend on novelty, adaptive onset threshold,
 multi-band novelty with refined high/low-band weights for denser chugs, higher-res coarse-to-fine phase,
 stronger odd-meter scoring bias with multi-grouping awareness, classic odds boost, and distance weighting.
-Enhanced for denser chug detection, complex groupings, and extreme odd meters with improved density-aware penalties. Stronger group-start clustering bonus, higher-resolution phase search (180/160), multi-scale IOI clustering for meter, and refined classic odd boost. v44.
+Enhanced for denser chug detection, complex groupings, and extreme odd meters with improved density-aware penalties. Stronger group-start clustering bonus, higher-resolution phase search (200/180), multi-scale IOI clustering for meter, and refined classic odd boost. v45.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -59,7 +59,7 @@ def _novelty(y: np.ndarray, sr: int, hop: int = 512) -> Tuple[np.ndarray, float]
         if prev_spec is not None:
             flux = np.maximum(0, np.array(band_e) - prev_spec)
             # Refined: stronger low/high for denser chug/attack, balanced mid
-            w = np.array([0.78, 0.09, 0.13, 0.94, 0.80])
+            w = np.array([0.82, 0.08, 0.12, 0.96, 0.84])
             fluxes.append(np.dot(flux, w))
         else:
             fluxes.append(0.0)
@@ -78,7 +78,7 @@ def _adaptive_threshold(novelty: np.ndarray, base: float = 0.0018) -> float:
         return base
     med = np.median(novelty)
     mad = np.median(np.abs(novelty - med)) + 1e-8
-    return max(base, med + 1.72 * mad)
+    return max(base, med + 1.68 * mad)
 
 
 def _onsets(novelty: np.ndarray, frame_dt: float, thr: float, bpm_hint: float = 140.0) -> np.ndarray:
@@ -184,7 +184,7 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: floa
         if group_starts:
             gdist = min(abs(pos_in_bar - gs) for gs in group_starts)
             group_bonus = np.exp(-gdist / (unit * 0.080))
-            base_sc = 0.38 * base_sc + 0.62 * group_bonus
+            base_sc = 0.32 * base_sc + 0.68 * group_bonus
         scores.append(base_sc)
     base = float(np.mean(scores)) if scores else 0.0
     # Improved odd-meter bias for prog: stronger classic preference (5/7/9/11/13), milder extreme growth, better density-aware length penalties, multi-grouping quality
@@ -194,11 +194,11 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: floa
     if den in (8, 16):
         odd_bias *= 1.52
     if num in (5, 7, 9, 11, 13):
-        odd_bias *= 2.15  # stronger classic / short prog odds boost
+        odd_bias *= 2.28  # stronger classic / short prog odds boost
     elif num in (15, 17, 19, 21):
-        odd_bias *= 1.25
+        odd_bias *= 1.32
     elif num > 21:
-        odd_bias *= 1.06  # mild for extremes to avoid false positives
+        odd_bias *= 1.04  # mild for extremes to avoid false positives
     # Length penalty scaled by bar length in beats; milder for denser evidence
     bar_beats = num / float(den) * 4.0
     density_factor = min(1.0, len(onsets) / 40.0)
@@ -334,7 +334,7 @@ def analyze(path: str) -> Dict:
     for num, den in candidates:
         groups_list = _suggest_groupings(num, den)
         for provisional in groups_list[:6]:  # more groupings considered
-            for phase in np.linspace(0, beat_dur * 0.55, 180):
+            for phase in np.linspace(0, beat_dur * 0.55, 200):
                 sc = _score_meter(onsets, bpm, num, den, phase, provisional)
                 if sc > best_score:
                     best_score = sc
@@ -345,7 +345,7 @@ def analyze(path: str) -> Dict:
     num, den = best_meter
     groups_list = _suggest_groupings(num, den)
     for provisional in groups_list[:6]:
-        for phase in np.linspace(best_phase - beat_dur * 0.035, best_phase + beat_dur * 0.035, 160):
+        for phase in np.linspace(best_phase - beat_dur * 0.035, best_phase + beat_dur * 0.035, 180):
             sc = _score_meter(onsets, bpm, num, den, phase, provisional)
             if sc > best_score:
                 best_score = sc

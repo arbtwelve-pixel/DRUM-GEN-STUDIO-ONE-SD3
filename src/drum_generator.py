@@ -4,7 +4,7 @@ Group-aware, accent-locked patterns supporting Meshuggah chugs (4-over-3, clockw
 Tool ghosts and odd backbeats, djent/polymetric, blasts-to-groove, double-bass, ride/china/bell,
 fills, periphery/tesseract/animals, and expanded style variants.
 Five highly diverse takes per call with thematic consistency, bar-wise density/ghost evolution,
-style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families, stronger positive modulation, higher cycling rate, and distinct take personalities (chug-lock, ghost-cascade, poly-overlay, double-blast, math-fill, thall-cascade). Forced contrasting themes for the five variations with wider density contrast (0.42-1.95), higher theme preference (0.82), denser polymetric/clockworks layers for greater diversity while preserving take personalities. v44.
+style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families, stronger positive modulation, higher cycling rate, and distinct take personalities (chug-lock, ghost-cascade, poly-overlay, double-blast, math-fill, thall-cascade). Forced contrasting themes for the five variations with wider density contrast (0.38-2.05), higher theme preference (0.88), denser polymetric/clockworks layers and additional extreme styles for greater diversity while preserving take personalities. v45.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple
@@ -134,28 +134,28 @@ def _make_pattern(style: str, groups: List[int], bar_dur: float, num: int, den: 
 
     # Style-specific layers for authenticity and diversity
     if "clockworks" in style or "rational" in style or "nyquist" in style or "immutable" in style:
-        for j in range(int(28 * density)):
-            t = (j * unit * 0.18) % bar_dur
-            if min(abs(t - gs) for gs in group_starts) > unit * 0.030:
-                add(t, KICK, 88 + rng.randint(-12, 22))
-                if j % 3 == 0 or rng.random() < 0.32:
-                    add(t, SNARE, 80 + rng.randint(-10, 16))
+        for j in range(int(32 * density)):
+            t = (j * unit * 0.16) % bar_dur
+            if min(abs(t - gs) for gs in group_starts) > unit * 0.025:
+                add(t, KICK, 90 + rng.randint(-10, 20))
+                if j % 3 == 0 or rng.random() < 0.38:
+                    add(t, SNARE, 82 + rng.randint(-8, 14))
     elif "car_bomb" in style or "dillinger" in style or "polymetric" in style or "extreme" in style:
-        poly_period = bar_dur * rng.choice([0.48, 0.58, 0.64, 0.72])
-        for p in range(int(26 * density)):
+        poly_period = bar_dur * rng.choice([0.45, 0.55, 0.62, 0.70])
+        for p in range(int(30 * density)):
             t = (p * poly_period / 8.0) % bar_dur
-            if min(abs(t - gs) for gs in group_starts) > unit * 0.06:
-                add(t, KICK, 86 + rng.randint(-12, 26))
-                if rng.random() < 0.62:
-                    add(t + 0.002, CHINA, 72 + rng.randint(0, 22))
+            if min(abs(t - gs) for gs in group_starts) > unit * 0.05:
+                add(t, KICK, 88 + rng.randint(-10, 24))
+                if rng.random() < 0.68:
+                    add(t + 0.002, CHINA, 74 + rng.randint(0, 20))
     elif "4over3" in style or "13" in style or "poly" in style or "clockworks" in style:
-        poly_period = bar_dur * (3.0 / 4.0) if (num % 3 == 0 or "4over3" in style or "13" in style) else bar_dur * 0.58
-        for p in range(int(22 * density)):
-            t = (p * poly_period / 6.2) % bar_dur
-            if min(abs(t - gs) for gs in group_starts) > unit * 0.08:
-                add(t, KICK, 89 + rng.randint(-12, 22))
-                if rng.random() < 0.64:
-                    add(t + 0.002, CHINA if rng.random() < 0.62 else CRASH, 72 + rng.randint(0, 18))
+        poly_period = bar_dur * (3.0 / 4.0) if (num % 3 == 0 or "4over3" in style or "13" in style) else bar_dur * 0.55
+        for p in range(int(26 * density)):
+            t = (p * poly_period / 6.0) % bar_dur
+            if min(abs(t - gs) for gs in group_starts) > unit * 0.07:
+                add(t, KICK, 91 + rng.randint(-10, 20))
+                if rng.random() < 0.70:
+                    add(t + 0.002, CHINA if rng.random() < 0.65 else CRASH, 74 + rng.randint(0, 16))
 
     if "ride" in style or "periphery" in style or "tool" in style or "bell" in style:
         for j in range(int(16 * density)):
@@ -371,21 +371,21 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
     ]
 
     # Distinct take personalities: force maximally contrasting themes for the five variations
-    distinct_indices = [0, 1, 3, 4, 6, 11, 40]  # chug-lock, ghost-cascade, double-blast, math-fill, blast-to-groove, plus more extreme for diversity
+    distinct_indices = [0, 1, 3, 4, 6, 11, 40, 68]  # chug-lock, ghost-cascade, double-blast, math-fill, blast-to-groove, plus more extreme for diversity
     for i in range(n):
         theme_idx = distinct_indices[i % len(distinct_indices)] + (i // len(distinct_indices)) * 17
         theme_style, base_dens, base_ghost = themes[theme_idx % len(themes)]
-        dens = base_dens * rng_base.uniform(0.42, 1.95)  # wider range for stronger take contrast
-        ghost = base_ghost * rng_base.uniform(0.28, 1.62)
+        dens = base_dens * rng_base.uniform(0.38, 2.05)  # wider range for stronger take contrast
+        ghost = base_ghost * rng_base.uniform(0.22, 1.72)
         # Stronger theme preference for take identity, limited cycling
-        style = theme_style if rng_base.random() < 0.82 else rng_base.choice(style_pool)
+        style = theme_style if rng_base.random() < 0.88 else rng_base.choice(style_pool)
         take_rng = random.Random(rng_base.randint(0, 10**9) + i * 997 + int(bpm) * 13 + theme_idx * 17)
 
         all_events = []
         for b in range(bars):
             # Positive density envelope with phrase-aware variation
             phase = b * 0.55 + i * 1.8
-            dens_mod = 0.55 + 0.95 * (math.sin(phase) + 1.0) / 2.0  # 0.55 to 1.50
+            dens_mod = 0.48 + 1.05 * (math.sin(phase) + 1.0) / 2.0  # 0.48 to 1.53
             # Occasional controlled drops/peaks for musical arc
             if take_rng.random() < 0.12:
                 dens_mod *= 0.62
@@ -394,7 +394,7 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
             bar_dens = max(0.20, min(2.4, dens * dens_mod))
             bar_ghost = max(0.03, min(1.6, ghost * (0.25 + 1.35 * take_rng.random())))
             # Moderate style cycling while preserving theme personality
-            bar_style = style if take_rng.random() < 0.55 else take_rng.choice(style_pool)
+            bar_style = style if take_rng.random() < 0.48 else take_rng.choice(style_pool)
             # Phrase-aware fills (more frequent at phrase ends)
             if b % 4 == 3 or take_rng.random() < 0.22:
                 bar_style = bar_style + "_fill" if "fill" not in bar_style else bar_style
