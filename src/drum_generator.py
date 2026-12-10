@@ -4,7 +4,7 @@ Group-aware, accent-locked patterns supporting Meshuggah chugs (4-over-3, clockw
 Tool ghosts and odd backbeats, djent/polymetric, blasts-to-groove, double-bass, ride/china/bell,
 fills, periphery/tesseract/animals, and expanded style variants.
 Five highly diverse takes per call with thematic consistency, bar-wise density/ghost evolution,
-style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families, stronger positive modulation, higher cycling rate, and distinct take personalities (chug-lock, ghost-cascade, poly-overlay, double-blast, math-fill, thall-cascade). v39.
+style cycling, and phrase-aware fills. Expanded diversity with more polymetric layers, style families, stronger positive modulation, higher cycling rate, and distinct take personalities (chug-lock, ghost-cascade, poly-overlay, double-blast, math-fill, thall-cascade). v41.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple
@@ -360,35 +360,42 @@ def generate_variations(meter: Dict, bpm: float, n: int = 5, bars: int = 8) -> L
         ("periphery_thall_nyquist", 0.96, 0.40),
         ("car_bomb_extreme", 1.52, 0.06),
         ("djent_thall_lock", 1.44, 0.10),
+        ("meshuggah_polymetric_extreme", 1.50, 0.05),
+        ("tool_ghost_extreme_poly", 0.50, 1.05),
+        ("periphery_thall_poly", 0.88, 0.46),
+        ("car_bomb_nyquist", 1.48, 0.07),
+        ("meshuggah_clockworks_4over3", 1.55, 0.04),
+        ("cascade_thall", 0.90, 0.52),
+        ("open_hat_poly_extreme", 1.20, 0.26),
     ]
 
     for i in range(n):
         theme_style, base_dens, base_ghost = themes[i % len(themes)]
-        dens = base_dens * rng_base.uniform(0.28, 1.85)  # tighter range to avoid clutter
-        ghost = base_ghost * rng_base.uniform(0.12, 2.05)
+        dens = base_dens * rng_base.uniform(0.25, 1.95)  # expanded range for greater musical diversity while controlling clutter
+        ghost = base_ghost * rng_base.uniform(0.10, 2.15)
         # Prefer theme for coherence, cycle styles within family for diversity
-        style = theme_style if rng_base.random() < 0.52 else rng_base.choice(style_pool)
+        style = theme_style if rng_base.random() < 0.48 else rng_base.choice(style_pool)
         take_rng = random.Random(rng_base.randint(0, 10**9) + i * 997 + int(bpm) * 13)
 
         all_events = []
         for b in range(bars):
             # Positive density envelope with more build/drop variation
-            phase = b * 0.72 + i * 1.25
-            dens_mod = 0.48 + 1.05 * (math.sin(phase) + 1.0) / 2.0  # 0.48 to 1.53
+            phase = b * 0.68 + i * 1.35
+            dens_mod = 0.42 + 1.15 * (math.sin(phase) + 1.0) / 2.0  # 0.42 to 1.57
             # Extra variation: occasional drop or peak
-            if take_rng.random() < 0.14:
-                dens_mod *= 0.52
-            elif take_rng.random() < 0.09:
-                dens_mod *= 1.32
-            bar_dens = max(0.18, min(2.6, dens * dens_mod))
-            bar_ghost = max(0.03, min(1.7, ghost * (0.18 + 1.55 * take_rng.random())))
+            if take_rng.random() < 0.16:
+                dens_mod *= 0.48
+            elif take_rng.random() < 0.11:
+                dens_mod *= 1.38
+            bar_dens = max(0.15, min(2.8, dens * dens_mod))
+            bar_ghost = max(0.02, min(1.8, ghost * (0.15 + 1.65 * take_rng.random())))
             # Moderate style cycling for diversity while preserving theme personality
-            bar_style = style if take_rng.random() < 0.42 else take_rng.choice(style_pool)
+            bar_style = style if take_rng.random() < 0.38 else take_rng.choice(style_pool)
             # Occasional fill emphasis
-            if b % 4 == 3 or take_rng.random() < 0.25:
+            if b % 4 == 3 or take_rng.random() < 0.28:
                 bar_style = bar_style + "_fill" if "fill" not in bar_style else bar_style
             # Per-bar polymetric bias
-            if take_rng.random() < 0.15 and "poly" not in bar_style:
+            if take_rng.random() < 0.18 and "poly" not in bar_style:
                 bar_style += "_poly"
             bar_events = _make_pattern(bar_style, groups, bar_dur, num, den, take_rng, bar_dens, bar_ghost)
             for e in bar_events:
