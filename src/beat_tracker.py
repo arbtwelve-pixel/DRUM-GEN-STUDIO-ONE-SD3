@@ -7,7 +7,7 @@ Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8
 Two-pass tempo estimation with autocorrelation blend on novelty, adaptive onset threshold,
 multi-band novelty with refined high/low-band weights for denser chugs, higher-res coarse-to-fine phase,
 stronger odd-meter scoring bias with multi-grouping awareness, classic odds boost, and distance weighting.
-Enhanced for denser chug detection, complex groupings, and extreme odd meters. v39.
+Enhanced for denser chug detection, complex groupings, and extreme odd meters with improved density-aware penalties. v41.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Optional
@@ -187,33 +187,37 @@ def _score_meter(onsets: np.ndarray, bpm: float, num: int, den: int, phase: floa
             base_sc = 0.42 * base_sc + 0.58 * group_bonus
         scores.append(base_sc)
     base = float(np.mean(scores)) if scores else 0.0
-    # Improved odd-meter bias for prog: milder growth, stronger classic preference, better length awareness, multi-baseline relative
+    # Improved odd-meter bias for prog: stronger classic preference (5/7/9/11/13), milder extreme growth, better density-aware length penalties, multi-grouping quality
     odd_bias = 1.0
     if num % 2 == 1 and num > 4:
-        odd_bias = 1.48 + 0.018 * min(num, 21)  # prefer common prog odds, less extreme inflation
+        odd_bias = 1.52 + 0.014 * min(num, 17)  # prefer common prog odds, controlled extreme inflation
     if den in (8, 16):
-        odd_bias *= 1.38
+        odd_bias *= 1.42
     if num in (5, 7, 9, 11, 13):
-        odd_bias *= 1.72  # stronger classic / short prog odds boost
-    elif num in (15, 17, 19):
-        odd_bias *= 1.28
+        odd_bias *= 1.85  # stronger classic / short prog odds boost
+    elif num in (15, 17, 19, 21):
+        odd_bias *= 1.22
+    elif num > 21:
+        odd_bias *= 1.05  # mild for extremes to avoid false positives
     # Length penalty scaled by bar length in beats; milder for denser evidence
     bar_beats = num / float(den) * 4.0
-    density_factor = min(1.0, len(onsets) / 45.0)
+    density_factor = min(1.0, len(onsets) / 40.0)
     if bar_beats > 3.5:
-        odd_bias *= 0.85 - 0.06 * (1.0 - density_factor)
+        odd_bias *= 0.88 - 0.05 * (1.0 - density_factor)
     if bar_beats > 5.0:
-        odd_bias *= 0.72 - 0.08 * (1.0 - density_factor)
+        odd_bias *= 0.75 - 0.07 * (1.0 - density_factor)
     if bar_beats > 7.0:
-        odd_bias *= 0.60
+        odd_bias *= 0.62
     # Relative length + density bonus + grouping quality
-    dens_bonus = 1.0 + 0.25 * min(1.0, len(onsets) / 30.0)
+    dens_bonus = 1.0 + 0.28 * min(1.0, len(onsets) / 28.0)
     group_quality = 1.0
     if groupings and sum(groupings) == num:
-        # Prefer 2/3-based groupings
+        # Prefer 2/3-based groupings strongly for prog authenticity
         if all(g in (2, 3) for g in groupings):
-            group_quality = 1.15
-    return base * odd_bias * (0.48 + 0.52 * min(1.0, len(onsets) / 22.0)) * dens_bonus * group_quality
+            group_quality = 1.22
+        elif any(g > 5 for g in groupings):
+            group_quality = 0.92  # slight penalty for non-standard groups
+    return base * odd_bias * (0.45 + 0.55 * min(1.0, len(onsets) / 20.0)) * dens_bonus * group_quality
 
 
 def _suggest_groupings(num: int, den: int) -> List[List[int]]:
@@ -349,10 +353,11 @@ def analyze(path: str) -> Dict:
         _score_meter(onsets, bpm, 3, 4, best_phase, [3]),
         _score_meter(onsets, bpm, 6, 8, best_phase, [3, 3]),
         _score_meter(onsets, bpm, 5, 4, best_phase, [2, 3]),
+        _score_meter(onsets, bpm, 7, 8, best_phase, [2, 2, 3]),
     ]
     best_base = max(base_scores) if base_scores else 1e-6
     rel = best_score / max(1e-6, best_base)
-    conf = float(np.clip(0.45 + 0.32 * min(1.0, rel / 1.35) + 0.16 * min(1.0, best_score), 0.38, 0.96))
+    conf = float(np.clip(0.42 + 0.35 * min(1.0, rel / 1.28) + 0.18 * min(1.0, best_score), 0.35, 0.97))
     # Projected beats
     beats = []
     t = best_phase
