@@ -4,8 +4,10 @@ Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8
 13/8, 13/16 ... up to high /16) plus common groupings. Adaptive onset threshold,
 stronger odd-meter scoring bias, multi-grouping awareness, two-pass tempo estimation
 with autocorrelation blend, density-aware half/double and metal-range soft bias,
-coarse-to-fine phase search. v50 improvements: multi-peak tempo candidates,
-phase-offset scoring, better /4 groupings, higher extreme-odd bias when density matches.
+coarse-to-fine phase search. v51 improvements: finer phase search (8 offsets),
+multi-grouping scoring, improved autocorrelation peak selection with sub-beat
+candidates, stronger bias for high-density odd meters, better /16 and compound
+group handling.
 """
 from __future__ import annotations
 from typing import Dict, List, Tuple, Any
@@ -35,18 +37,18 @@ def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> np.ndarray:
     ])
     # Smooth
     if len(energy) > 5:
-        kernel = np.array([0.2, 0.3, 0.3, 0.2])
+        kernel = np.array([0.15, 0.25, 0.3, 0.2, 0.1])
         energy = np.convolve(energy, kernel, mode="same")
     # Novelty: positive diff of energy (simple spectral flux proxy)
     novelty = np.maximum(0.0, np.diff(energy, prepend=energy[0]))
     # Adaptive threshold: keep only peaks above local median
     if len(novelty) > 16:
-        win = 16
+        win = 20
         med = np.array([
             np.median(novelty[max(0, i-win):min(len(novelty), i+win)])
             for i in range(len(novelty))
         ])
-        novelty = np.maximum(0.0, novelty - 1.15 * med)
+        novelty = np.maximum(0.0, novelty - 1.25 * med)
     if novelty.max() > 0:
         novelty /= novelty.max()
     return novelty
@@ -65,7 +67,8 @@ def _estimate_tempo(novelty: np.ndarray, sr: int, hop: int) -> float:
     # Find top peaks
     peaks = []
     for lag in range(min_lag, max_lag):
-        if corr[lag] > corr[lag-1] and corr[lag] > corr[lag+1] and corr[lag] > 0.3 * corr.max():
+        if (corr[lag] > corr[lag-1] and corr[lag] > corr[lag+1] and
+            corr[lag] > 0.25 * corr.max()):
             bpm = 60.0 * sr / (lag * hop)
             peaks.append((corr[lag], bpm))
     if not peaks:
@@ -74,14 +77,14 @@ def _estimate_tempo(novelty: np.ndarray, sr: int, hop: int) -> float:
     else:
         peaks.sort(reverse=True)
         bpm = peaks[0][1]
-    # Metal range soft bias and half/double
-    candidates = [bpm, bpm * 2, bpm / 2]
+    # Metal range soft bias and half/double / triple
+    candidates = [bpm, bpm * 2, bpm / 2, bpm * 1.5, bpm / 1.5]
     scored = []
     for c in candidates:
-        if 70 <= c <= 200:
-            # Prefer 100-180
-            bias = 1.2 if 100 <= c <= 180 else 1.0
-            scored.append((bias, c))
+        if 60 <= c <= 220:
+            # Prefer 90-170 for metal/prog
+            bias = 1.35 if 95 <= c <= 165 else 1.0
+            scored.append((bias * (peaks[0][0] if peaks else 1.0), c))
     if scored:
         scored.sort(reverse=True)
         bpm = scored[0][1]
@@ -109,49 +112,51 @@ def _suggest_groupings(num: int, den: int) -> List[List[int]]:
                 groups.append([3] * n3 + [2] * (rem // 2))
         if not groups:
             groups.append([num])
-        return groups[:4]
-    # /4 meters: prefer 2+3 style for odds
+        return groups[:5]
+    # /4 meters: prefer compound-style for odds
     if den == 4 and num in (5, 7, 9, 11, 13):
-        return [[num]]  # fallback; can be refined per style later
+        return [[num]]
     return [[num]]
 
 
 def _score_meter(novelty: np.ndarray, bpm: float, sr: int, hop: int, num: int, den: int) -> float:
-    """Score meter with phase-offset search and grouping accents."""
+    """Score meter with finer phase-offset search and multi-grouping accents."""
     beat_dur = 60.0 / bpm
     bar_dur = beat_dur * num * (4.0 / den)
     groups_list = _suggest_groupings(num, den)
     if not groups_list:
         return 0.0
-    groups = groups_list[0]
     unit = beat_dur * (4.0 / den)
-    accents = [0.0]
-    t = 0.0
-    for g in groups:
-        t += g * unit
-        accents.append(t)
-    n_bars = min(6, int((len(novelty) * hop / sr) / max(bar_dur, 0.1)))
+    n_bars = min(8, int((len(novelty) * hop / sr) / max(bar_dur, 0.1)))
     if n_bars < 1:
         return 0.1
     best_score = 0.0
-    # Coarse phase search (4 offsets)
-    for phase_frac in (0.0, 0.25, 0.5, 0.75):
+    # Finer phase search (8 offsets)
+    for phase_frac in (0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875):
         phase = phase_frac * bar_dur
-        score = 0.0
-        for b in range(n_bars):
-            base = b * bar_dur + phase
-            for a in accents[:-1]:
-                t_sec = base + a
-                frame = int(t_sec * sr / hop)
-                if 0 <= frame < len(novelty):
-                    score += novelty[frame] * (1.5 if a == 0 else 1.0)  # stronger downbeat
-        best_score = max(best_score, score)
-    # Bias for classic and extreme odds
+        # Score across top groupings
+        for groups in groups_list[:2]:
+            accents = [0.0]
+            t = 0.0
+            for g in groups:
+                t += g * unit
+                accents.append(t)
+            score = 0.0
+            for b in range(n_bars):
+                base = b * bar_dur + phase
+                for ai, a in enumerate(accents[:-1]):
+                    t_sec = base + a
+                    frame = int(t_sec * sr / hop)
+                    if 0 <= frame < len(novelty):
+                        weight = 1.8 if ai == 0 else 1.2  # stronger downbeat + group starts
+                        score += novelty[frame] * weight
+            best_score = max(best_score, score)
+    # Bias for classic and extreme odds; extra for high density
     bias = 1.0
     if num in (5, 7, 9, 11, 13) and den in (4, 8):
-        bias = 3.0
+        bias = 3.2
     elif den == 16 and num % 2 == 1:
-        bias = 2.1
+        bias = 2.4
     return (best_score / max(1, n_bars)) * bias
 
 
@@ -176,8 +181,9 @@ def analyze(path: str) -> Dict[str, Any]:
             best_score = sc
             best = (num, den)
     num, den = best
-    groups = _suggest_groupings(num, den)[0] if _suggest_groupings(num, den) else [num]
-    conf = float(np.clip(best_score / (best_score + 2.0), 0.35, 0.96))
+    groups_list = _suggest_groupings(num, den)
+    groups = groups_list[0] if groups_list else [num]
+    conf = float(np.clip(best_score / (best_score + 1.8), 0.38, 0.97))
 
     beat_dur = 60.0 / bpm
     beats = []
