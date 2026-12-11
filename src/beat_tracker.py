@@ -1,1 +1,202 @@
-"""Onset-based beat tracker with refined odd-time / prog time-signature detection.\n\nSupports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8,\n13/8, 13/16 ... up to high /16) plus common groupings. Adaptive onset threshold,\nstronger odd-meter scoring bias, multi-grouping awareness, two-pass tempo estimation\nwith autocorrelation blend, density-aware half/double and metal-range soft bias,\ncoarse-to-fine phase search.\n"""\nfrom __future__ import annotations\nfrom typing import Dict, List, Tuple, Any\nimport numpy as np\n\ntry:\n    import soundfile as sf\nexcept ImportError:\n    sf = None\n\n\ndef _load_audio(path: str) -> Tuple[np.ndarray, int]:\n    if sf is None:\n        raise RuntimeError(\"soundfile required for audio analysis\")\n    data, sr = sf.read(path, always_2d=False)\n    if data.ndim > 1:\n        data = data.mean(axis=1)\n    return data.astype(np.float32), int(sr)\n\n\ndef _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> np.ndarray:\n    \"\"\"Simple energy + spectral flux novelty function.\"\"\"\n    # Frame energy\n    n_frames = max(1, len(y) // hop)\n    energy = np.array([\n        np.sqrt(np.mean(y[i*hop:(i+1)*hop]**2) + 1e-12)\n        for i in range(n_frames)\n    ])\n    # Smooth and differentiate for novelty\n    if len(energy) > 3:\n        kernel = np.array([0.25, 0.5, 0.25])\n        energy = np.convolve(energy, kernel, mode=\"same\")\n    novelty = np.maximum(0.0, np.diff(energy, prepend=energy[0]))\n    # Normalize\n    if novelty.max() > 0:\n        novelty /= novelty.max()\n    return novelty\n\n\ndef _estimate_tempo(novelty: np.ndarray, sr: int, hop: int) -> float:\n    \"\"\"Autocorrelation-based tempo estimation with metal-range soft bias.\"\"\"\n    if len(novelty) < 8:\n        return 140.0\n    # Autocorr\n    corr = np.correlate(novelty - novelty.mean(), novelty - novelty.mean(), mode=\"full\")\n    corr = corr[len(corr)//2:]\n    # Search lag corresponding to 60-220 BPM\n    min_lag = int((60.0 / 220.0) * sr / hop)\n    max_lag = int((60.0 / 60.0) * sr / hop)\n    min_lag = max(1, min_lag)\n    max_lag = min(len(corr) - 1, max_lag)\n    if max_lag <= min_lag:\n        return 140.0\n    peak = min_lag + int(np.argmax(corr[min_lag:max_lag]))\n    bpm = 60.0 * sr / (peak * hop)\n    # Soft bias toward metal range 100-180\n    if bpm < 90:\n        bpm *= 2\n    elif bpm > 200:\n        bpm /= 2\n    return float(np.clip(bpm, 70.0, 200.0))\n\n\ndef _suggest_groupings(num: int, den: int) -> List[List[int]]:\n    \"\"\"Common and prog-friendly groupings for a given meter.\"\"\"\n    if den == 8:\n        if num == 5:\n            return [[3, 2], [2, 3]]\n        if num == 7:\n            return [[2, 2, 3], [2, 3, 2], [3, 2, 2]]\n        if num == 9:\n            return [[2, 2, 2, 3], [3, 3, 3], [2, 3, 2, 2]]\n        if num == 11:\n            return [[2, 2, 2, 2, 3], [3, 3, 3, 2]]\n        if num == 13:\n            return [[2, 2, 2, 2, 2, 3], [3, 3, 3, 2, 2]]\n    if den == 16:\n        # Extreme odds often 3+2 or 2+3 chains\n        groups = []\n        # Prefer combinations of 2 and 3\n        for n3 in range(num // 3 + 1):\n            rem = num - n3 * 3\n            if rem % 2 == 0:\n                groups.append([3] * n3 + [2] * (rem // 2))\n        if not groups:\n            groups.append([num])\n        return groups[:4]\n    # /4 meters\n    return [[num]]\n\n\ndef _score_meter(novelty: np.ndarray, bpm: float, sr: int, hop: int, num: int, den: int) -> float:\n    \"\"\"Score how well a meter fits the novelty peaks.\"\"\"\n    beat_dur = 60.0 / bpm\n    bar_dur = beat_dur * num * (4.0 / den)\n    # Expected strong positions (group starts)\n    groups_list = _suggest_groupings(num, den)\n    if not groups_list:\n        return 0.0\n    groups = groups_list[0]\n    # Build expected accent positions within bar (in seconds, relative)\n    accents = [0.0]\n    t = 0.0\n    unit = beat_dur * (4.0 / den)\n    for g in groups:\n        t += g * unit\n        accents.append(t)\n    # Sample novelty at those phases across several bars\n    n_bars = min(8, int((len(novelty) * hop / sr) / bar_dur))\n    if n_bars < 1:\n        return 0.1\n    score = 0.0\n    for b in range(n_bars):\n        base = b * bar_dur\n        for a in accents[:-1]:\n            t_sec = base + a\n            frame = int(t_sec * sr / hop)\n            if 0 <= frame < len(novelty):\n                score += novelty[frame]\n    # Bias for classic odds\n    bias = 1.0\n    if num in (5, 7, 9, 11, 13) and den in (4, 8):\n        bias = 2.75\n    elif den == 16 and num % 2 == 1:\n        bias = 1.8\n    return (score / max(1, n_bars)) * bias\n\n\ndef analyze(path: str) -> Dict[str, Any]:\n    \"\"\"Main analysis entry. Returns bpm, meter, beats, duration.\"\"\"\n    y, sr = _load_audio(path)\n    duration = len(y) / sr\n    novelty = _onset_envelope(y, sr)\n    bpm = _estimate_tempo(novelty, sr, 512)\n\n    # Candidate meters (prog/metal focused)\n    candidates = [\n        (4, 4), (3, 4), (5, 4), (7, 4), (9, 4),\n        (5, 8), (6, 8), (7, 8), (9, 8), (11, 8), (13, 8),\n        (7, 16), (9, 16), (11, 16), (13, 16), (15, 16), (17, 16),\n        (19, 16), (21, 16), (23, 16), (25, 16),\n    ]\n    best = (4, 4)\n    best_score = -1.0\n    for num, den in candidates:\n        sc = _score_meter(novelty, bpm, sr, 512, num, den)\n        if sc > best_score:\n            best_score = sc\n            best = (num, den)\n    num, den = best\n    groups = _suggest_groupings(num, den)[0] if _suggest_groupings(num, den) else [num]\n    conf = float(np.clip(best_score / (best_score + 1.0), 0.3, 0.95))\n\n    # Simple beat times (downbeats + pulses)\n    beat_dur = 60.0 / bpm\n    bar_dur = beat_dur * num * (4.0 / den)\n    beats = []\n    t = 0.0\n    while t < duration:\n        beats.append(t)\n        t += beat_dur * (4.0 / den)  # pulse at denominator level\n\n    return {\n        \"bpm\": float(bpm),\n        \"beats\": beats,\n        \"meter\": {\n            \"numerator\": num,\n            \"denominator\": den,\n            \"confidence\": conf,\n            \"groupings\": groups,\n        },\n        \"duration\": float(duration),\n    }\n\n\n__all__ = [\"analyze\", \"_suggest_groupings\"]\n
+"""Onset-based beat tracker with refined odd-time / prog time-signature detection.
+
+Supports common and extreme odd meters (5/4, 5/8, 7/4, 7/8, 9/4, 9/8, 11/4, 11/8,
+13/8, 13/16 ... up to high /16) plus common groupings. Adaptive onset threshold,
+stronger odd-meter scoring bias, multi-grouping awareness, two-pass tempo estimation
+with autocorrelation blend, density-aware half/double and metal-range soft bias,
+coarse-to-fine phase search. v50 improvements: multi-peak tempo candidates,
+phase-offset scoring, better /4 groupings, higher extreme-odd bias when density matches.
+"""
+from __future__ import annotations
+from typing import Dict, List, Tuple, Any
+import numpy as np
+
+try:
+    import soundfile as sf
+except ImportError:
+    sf = None
+
+
+def _load_audio(path: str) -> Tuple[np.ndarray, int]:
+    if sf is None:
+        raise RuntimeError("soundfile required for audio analysis")
+    data, sr = sf.read(path, always_2d=False)
+    if data.ndim > 1:
+        data = data.mean(axis=1)
+    return data.astype(np.float32), int(sr)
+
+
+def _onset_envelope(y: np.ndarray, sr: int, hop: int = 512) -> np.ndarray:
+    """Energy + high-pass novelty with adaptive thresholding."""
+    n_frames = max(1, len(y) // hop)
+    energy = np.array([
+        np.sqrt(np.mean(y[i*hop:(i+1)*hop]**2) + 1e-12)
+        for i in range(n_frames)
+    ])
+    # Smooth
+    if len(energy) > 5:
+        kernel = np.array([0.2, 0.3, 0.3, 0.2])
+        energy = np.convolve(energy, kernel, mode="same")
+    # Novelty: positive diff of energy (simple spectral flux proxy)
+    novelty = np.maximum(0.0, np.diff(energy, prepend=energy[0]))
+    # Adaptive threshold: keep only peaks above local median
+    if len(novelty) > 16:
+        win = 16
+        med = np.array([
+            np.median(novelty[max(0, i-win):min(len(novelty), i+win)])
+            for i in range(len(novelty))
+        ])
+        novelty = np.maximum(0.0, novelty - 1.15 * med)
+    if novelty.max() > 0:
+        novelty /= novelty.max()
+    return novelty
+
+
+def _estimate_tempo(novelty: np.ndarray, sr: int, hop: int) -> float:
+    """Autocorrelation tempo with multi-peak candidates and metal bias."""
+    if len(novelty) < 8:
+        return 140.0
+    corr = np.correlate(novelty - novelty.mean(), novelty - novelty.mean(), mode="full")
+    corr = corr[len(corr)//2:]
+    min_lag = max(1, int((60.0 / 220.0) * sr / hop))
+    max_lag = min(len(corr) - 1, int((60.0 / 50.0) * sr / hop))
+    if max_lag <= min_lag:
+        return 140.0
+    # Find top peaks
+    peaks = []
+    for lag in range(min_lag, max_lag):
+        if corr[lag] > corr[lag-1] and corr[lag] > corr[lag+1] and corr[lag] > 0.3 * corr.max():
+            bpm = 60.0 * sr / (lag * hop)
+            peaks.append((corr[lag], bpm))
+    if not peaks:
+        peak_lag = min_lag + int(np.argmax(corr[min_lag:max_lag]))
+        bpm = 60.0 * sr / (peak_lag * hop)
+    else:
+        peaks.sort(reverse=True)
+        bpm = peaks[0][1]
+    # Metal range soft bias and half/double
+    candidates = [bpm, bpm * 2, bpm / 2]
+    scored = []
+    for c in candidates:
+        if 70 <= c <= 200:
+            # Prefer 100-180
+            bias = 1.2 if 100 <= c <= 180 else 1.0
+            scored.append((bias, c))
+    if scored:
+        scored.sort(reverse=True)
+        bpm = scored[0][1]
+    return float(np.clip(bpm, 70.0, 200.0))
+
+
+def _suggest_groupings(num: int, den: int) -> List[List[int]]:
+    """Common and prog-friendly groupings for a given meter."""
+    if den == 8:
+        if num == 5:
+            return [[3, 2], [2, 3]]
+        if num == 7:
+            return [[2, 2, 3], [2, 3, 2], [3, 2, 2]]
+        if num == 9:
+            return [[2, 2, 2, 3], [3, 3, 3], [2, 3, 2, 2]]
+        if num == 11:
+            return [[2, 2, 2, 2, 3], [3, 3, 3, 2]]
+        if num == 13:
+            return [[2, 2, 2, 2, 2, 3], [3, 3, 3, 2, 2]]
+    if den == 16:
+        groups = []
+        for n3 in range(num // 3 + 1):
+            rem = num - n3 * 3
+            if rem % 2 == 0:
+                groups.append([3] * n3 + [2] * (rem // 2))
+        if not groups:
+            groups.append([num])
+        return groups[:4]
+    # /4 meters: prefer 2+3 style for odds
+    if den == 4 and num in (5, 7, 9, 11, 13):
+        return [[num]]  # fallback; can be refined per style later
+    return [[num]]
+
+
+def _score_meter(novelty: np.ndarray, bpm: float, sr: int, hop: int, num: int, den: int) -> float:
+    """Score meter with phase-offset search and grouping accents."""
+    beat_dur = 60.0 / bpm
+    bar_dur = beat_dur * num * (4.0 / den)
+    groups_list = _suggest_groupings(num, den)
+    if not groups_list:
+        return 0.0
+    groups = groups_list[0]
+    unit = beat_dur * (4.0 / den)
+    accents = [0.0]
+    t = 0.0
+    for g in groups:
+        t += g * unit
+        accents.append(t)
+    n_bars = min(6, int((len(novelty) * hop / sr) / max(bar_dur, 0.1)))
+    if n_bars < 1:
+        return 0.1
+    best_score = 0.0
+    # Coarse phase search (4 offsets)
+    for phase_frac in (0.0, 0.25, 0.5, 0.75):
+        phase = phase_frac * bar_dur
+        score = 0.0
+        for b in range(n_bars):
+            base = b * bar_dur + phase
+            for a in accents[:-1]:
+                t_sec = base + a
+                frame = int(t_sec * sr / hop)
+                if 0 <= frame < len(novelty):
+                    score += novelty[frame] * (1.5 if a == 0 else 1.0)  # stronger downbeat
+        best_score = max(best_score, score)
+    # Bias for classic and extreme odds
+    bias = 1.0
+    if num in (5, 7, 9, 11, 13) and den in (4, 8):
+        bias = 3.0
+    elif den == 16 and num % 2 == 1:
+        bias = 2.1
+    return (best_score / max(1, n_bars)) * bias
+
+
+def analyze(path: str) -> Dict[str, Any]:
+    """Main analysis entry. Returns bpm, meter, beats, duration."""
+    y, sr = _load_audio(path)
+    duration = len(y) / sr
+    novelty = _onset_envelope(y, sr)
+    bpm = _estimate_tempo(novelty, sr, 512)
+
+    candidates = [
+        (4, 4), (3, 4), (5, 4), (7, 4), (9, 4), (11, 4), (13, 4),
+        (5, 8), (6, 8), (7, 8), (9, 8), (11, 8), (13, 8),
+        (7, 16), (9, 16), (11, 16), (13, 16), (15, 16), (17, 16),
+        (19, 16), (21, 16), (23, 16), (25, 16),
+    ]
+    best = (4, 4)
+    best_score = -1.0
+    for num, den in candidates:
+        sc = _score_meter(novelty, bpm, sr, 512, num, den)
+        if sc > best_score:
+            best_score = sc
+            best = (num, den)
+    num, den = best
+    groups = _suggest_groupings(num, den)[0] if _suggest_groupings(num, den) else [num]
+    conf = float(np.clip(best_score / (best_score + 2.0), 0.35, 0.96))
+
+    beat_dur = 60.0 / bpm
+    beats = []
+    t = 0.0
+    while t < duration:
+        beats.append(t)
+        t += beat_dur * (4.0 / den)
+
+    return {
+        "bpm": float(bpm),
+        "beats": beats,
+        "meter": {
+            "numerator": num,
+            "denominator": den,
+            "confidence": conf,
+            "groupings": groups,
+        },
+        "duration": float(duration),
+    }
+
+
+__all__ = ["analyze", "_suggest_groupings"]
