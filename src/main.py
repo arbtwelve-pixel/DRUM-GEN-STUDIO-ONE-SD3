@@ -26,7 +26,7 @@ def main():
         analysis = {
             "bpm": 140.0,
             "beats": [],
-            "meter": {"numerator": 7, "denominator": 8, "confidence": 0.7, "groupings": [2, 2, 3]},
+            "meter": {"numerator": 7, "denominator": 8, "confidence": 0.75, "groupings": [2, 2, 3]},
             "duration": 16.0,
         }
 
